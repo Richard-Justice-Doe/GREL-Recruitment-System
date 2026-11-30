@@ -24,7 +24,7 @@ public static class MenuMap
         "Shortlisting" => new("Candidates", "Candidates", "Applications"),
         "TalentPool" => new("Candidates", "Talent pool", controller),
         "Interviews" => new("Candidates", "Interviews", controller),
-        "Hiring" => new("Hiring", "Hiring & offers", controller),
+        "Hiring" => new("Candidates", "Hiring & offers", controller), // 30 Nov 2026: in the Candidates group
         "Onboarding" => new("Onboarding", "Onboarding", controller),
         "Employees" => new("Employees", "Employees", controller),
         "Team" => new("Employees", "My team", controller), // 30 Nov 2026 (docs/42)

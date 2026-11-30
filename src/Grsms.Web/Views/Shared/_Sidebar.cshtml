@@ -4,7 +4,7 @@
    docs/32-33 (11 November 2026): the staff menu in five groups named after what is in them, in the order work flows:
      Recruitment  (Recruitment requests, Vacancies & adverts)
      Candidates   (Candidates = applications + screening + shortlisting, Interviews)
-     Hiring       (Hiring & offers: recommendations and offers)
+                  (+ Hiring & offers: recommendations and offers; its own one-link group until 30 Nov 2026)
      Onboarding   (Onboarding: documents, verification, induction; Probation and confirmation)
      Employees    (Employees, Personnel files)
    then Administration (one page; Reports and survey results are on it since 11 November 2026). Same pages and addresses as before. Which group each
@@ -40,13 +40,12 @@
 
     // How many links each group has, to choose between groups and one flat list.
     var recruitmentLinks = new[] { canRequests, canVacancies || canAdverts }.Count(x => x);
-    var candidateLinks = new[] { canApplications, isStaff }.Count(x => x);
-    var hiringLinks = showHiring ? 1 : 0;
+    var candidateLinks = new[] { canApplications, isStaff, showHiring }.Count(x => x);
     var onboardingLinks = new[] { showOnboarding, canApplications }.Count(x => x);
     var hasTeam = counts.TeamSize > 0; // 30 Nov 2026 (docs/42): My team, for anyone who manages people
     var employeeLinks = new[] { hasTeam, canEmployees, canPersonnelFiles }.Count(x => x);
     var otherLinks = adminLinks.Count > 0 ? 1 : 0; // Administration (with Reports since 11 Nov 2026)
-    var flat = !isStaff || recruitmentLinks + candidateLinks + hiringLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
+    var flat = !isStaff || recruitmentLinks + candidateLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
 
     var current = MenuMap.For(controller, action)?.Group;
     // Every screen listed on the Administration page (one list, in AdministrationController).
@@ -58,10 +57,15 @@
     var onboardingWaiting = counts.OnboardingTasksToDo ?? 0;
 }
 @functions {
-    // The opening of a group (nothing in a flat menu). The closing is GroupEnd.
-    private Microsoft.AspNetCore.Html.IHtmlContent GroupStart(bool flat, string key, string label, string? current, int waiting)
+    // Whether the last GroupStart opened a <details> (GroupEnd closes it only then).
+    private bool groupOpen;
+
+    // The opening of a group: nothing in a flat menu, and (UI clean-up, 30 Nov 2026) nothing for a group with a single
+    // link, which is then shown as a plain link without a heading. The closing is GroupEnd.
+    private Microsoft.AspNetCore.Html.IHtmlContent GroupStart(bool flat, string key, string label, string? current, int waiting, int links)
     {
-        if (flat) return Microsoft.AspNetCore.Html.HtmlString.Empty;
+        groupOpen = !flat && links > 1;
+        if (!groupOpen) return Microsoft.AspNetCore.Html.HtmlString.Empty;
         var badge = waiting > 0 ? $"<span class=\"nav-count attention group-count\" title=\"Waiting for you\">{waiting}</span>" : "";
         return new Microsoft.AspNetCore.Html.HtmlString(
             $"<details class=\"nav-group group-{key}\" data-nav-group=\"{key}\" data-nav-current=\"{(current == label ? "yes" : "no")}\" open>" +
@@ -70,7 +74,7 @@
     }
 
     private Microsoft.AspNetCore.Html.IHtmlContent GroupEnd(bool flat) =>
-        flat ? Microsoft.AspNetCore.Html.HtmlString.Empty : new Microsoft.AspNetCore.Html.HtmlString("</details>");
+        flat || !groupOpen ? Microsoft.AspNetCore.Html.HtmlString.Empty : new Microsoft.AspNetCore.Html.HtmlString("</details>");
 }
 <aside class="sidebar" aria-label="Main menu">
     <a class="brand" asp-controller="Home" asp-action="Index">
@@ -134,7 +138,7 @@
         @* ---- Recruitment *@
         @if (recruitmentLinks > 0)
         {
-            @GroupStart(flat, "recruitment", "Recruitment", current, recruitmentWaiting)
+            @GroupStart(flat, "recruitment", "Recruitment", current, recruitmentWaiting, recruitmentLinks)
             if (canRequests)
             {
                 <a class="nav-link @Active("RecruitmentRequests")" asp-controller="RecruitmentRequests" asp-action="Index">
@@ -162,7 +166,7 @@
         @* ---- Candidates *@
         @if (candidateLinks > 0)
         {
-            @GroupStart(flat, "candidates", "Candidates", current, candidatesWaiting)
+            @GroupStart(flat, "candidates", "Candidates", current, candidatesWaiting, candidateLinks)
             if (canApplications)
             {
                 @* Applications, screening (ATS) and shortlisting: one item, tabs switch between them (Views/Shared/_CandidatesTabs.cshtml). *@
@@ -185,23 +189,20 @@
                     }
                 </a>
             }
-            @GroupEnd(flat)
-        }
-
-        @* ---- Hiring *@
-        @if (hiringLinks > 0)
-        {
-            @GroupStart(flat, "hiring", "Hiring", current, 0)
-            <a class="nav-link @Active("Hiring")" asp-controller="Hiring" asp-action="Index">
-                <i class="fa-solid fa-handshake"></i> Hiring &amp; offers
-            </a>
+            if (showHiring)
+            {
+                @* 30 Nov 2026: was a group of its own with this one link. *@
+                <a class="nav-link @Active("Hiring")" asp-controller="Hiring" asp-action="Index">
+                    <i class="fa-solid fa-handshake"></i> Hiring &amp; offers
+                </a>
+            }
             @GroupEnd(flat)
         }
 
         @* ---- Onboarding (documents, verification and induction on each onboarding; then probation) *@
         @if (onboardingLinks > 0)
         {
-            @GroupStart(flat, "onboarding", "Onboarding", current, onboardingWaiting)
+            @GroupStart(flat, "onboarding", "Onboarding", current, onboardingWaiting, onboardingLinks)
             if (showOnboarding)
             {
                 @* HR and HODs follow every onboarding; anyone else sees the link while they have checklist items. *@
@@ -226,7 +227,7 @@
         @* ---- Employees (Phase 28 onward: the HR platform after hiring) *@
         @if (employeeLinks > 0)
         {
-            @GroupStart(flat, "employees", "Employees", current, 0)
+            @GroupStart(flat, "employees", "Employees", current, 0, employeeLinks)
             if (hasTeam)
             {
                 <a class="nav-link @Active("Team")" asp-controller="Team" asp-action="Index">

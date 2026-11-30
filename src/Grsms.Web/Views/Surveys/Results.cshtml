@@ -15,7 +15,7 @@
     <a asp-controller="Reports" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>All reports</a>
 </div>
 
-<ul class="nav nav-pills mb-3 flex-wrap">
+<ul class="nav nav-tabs mb-3">
     @foreach (var t in Enum.GetValues<SurveyType>())
     {
         <li class="nav-item"><a class="nav-link @(f.Type == t ? "active" : "")" asp-action="Results" asp-route-type="@t">@t.DisplayName()</a></li>

@@ -33,7 +33,7 @@
 
 @if (showTabs)
 {
-    <ul class="nav nav-tabs mb-3">
+    <ul class="nav nav-pills mb-3 flex-wrap">
         <li class="nav-item"><a class="nav-link @(Model.Scope == TeamService.Department ? "active" : "")" asp-route-scope="@TeamService.Department">Whole department <span class="badge text-bg-light">@Model.DepartmentCount</span></a></li>
         <li class="nav-item"><a class="nav-link @(Model.Scope == TeamService.Direct ? "active" : "")" asp-route-scope="@TeamService.Direct">Direct reports <span class="badge text-bg-light">@Model.DirectCount</span></a></li>
     </ul>

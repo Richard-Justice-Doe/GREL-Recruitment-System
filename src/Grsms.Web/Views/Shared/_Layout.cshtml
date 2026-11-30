@@ -16,9 +16,9 @@
         Roles.RecruitmentOfficer, Roles.HeadOfDepartment, Roles.PanelMember, Roles.Employee, Roles.Candidate];
     var roleLabel = rolePriority.FirstOrDefault(User.IsInRole) ?? "";
 
-    // The top-bar search looks in recruitment requests, or in vacancies for users who cannot see requests.
-    var searchRequests = (await Auth.AuthorizeAsync(User, Policies.RecruitmentRequests)).Succeeded;
-    var searchVacancies = !searchRequests && (await Auth.AuthorizeAsync(User, Policies.Vacancies)).Succeeded;
+    // UI clean-up batch 2 (30 Nov 2026): one search for staff, across requests, vacancies, candidates and employees
+    // (SearchController shows only the lists each person may open).
+    var canSearch = (await Auth.AuthorizeAsync(User, Policies.Staff)).Succeeded;
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
@@ -50,26 +50,23 @@
                where it stays in view while scrolling. Not a heading, so each page has one h1. *@
             <span class="page-title text-truncate d-lg-none" aria-hidden="true">@ViewData["Title"]</span>
 
-            @if (searchRequests || searchVacancies)
+            @if (canSearch)
             {
-                <form class="topbar-search d-none d-md-flex" method="get" role="search"
-                      asp-controller="@(searchRequests ? "RecruitmentRequests" : "Vacancies")" asp-action="Index">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    @if (searchRequests)
-                    {
-                        <input type="hidden" name="tab" value="all" />
-                    }
-                    else
-                    {
-                        <input type="hidden" name="Tab" value="all" />
-                    }
-                    <input type="search" name="Search" class="form-control" maxlength="100"
-                           placeholder="@(searchRequests ? "Search requests by number or position..." : "Search vacancies...")"
-                           aria-label="Search" />
+                <form class="topbar-search d-none d-md-flex" method="get" role="search" asp-controller="Search" asp-action="Index">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" name="q" class="form-control" maxlength="100"
+                           placeholder="Search requests, vacancies, candidates, employees..." aria-label="Search" />
                 </form>
             }
 
             <div class="ms-auto d-flex align-items-center gap-2">
+                @if (canSearch)
+                {
+                    @* Phones: the box does not fit the top bar, so a button opens the search page. *@
+                    <a asp-controller="Search" asp-action="Index" class="icon-btn d-md-none" title="Search" aria-label="Search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </a>
+                }
                 @* Phase 10: the bell lists my notifications (everyone, candidates too). Tasks stay on the Home page. *@
                 <a asp-controller="Notifications" asp-action="Index" class="icon-btn position-relative"
                    title="@(counts.UnreadNotifications == 0 ? "Notifications" : $"{counts.UnreadNotifications} unread notification(s)")"

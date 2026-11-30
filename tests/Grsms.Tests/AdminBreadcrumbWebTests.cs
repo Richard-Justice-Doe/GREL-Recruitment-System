@@ -46,9 +46,15 @@ public class AdminBreadcrumbWebTests(GrsmsWebFactory factory) : IClassFixture<Gr
 
         // docs/32: the menu groups are named after what is in them.
         var home = await client.GetStringAsync("/");
-        foreach (var group in new[] { "recruitment", "candidates", "hiring", "onboarding", "employees" })
+        foreach (var group in new[] { "recruitment", "candidates", "onboarding" })
             Assert.Contains($"data-nav-group=\"{group}\"", home);
         Assert.DoesNotContain("data-nav-group=\"hire\"", home);
+        // 30 Nov 2026 (UI clean-up batch 2): Hiring & offers sits in Candidates, and a group with a single link (here
+        // Employees) is shown as that link alone, without a heading.
+        Assert.DoesNotContain("data-nav-group=\"hiring\"", home);
+        Assert.Contains("href=\"/Hiring\"", home);
+        Assert.DoesNotContain("data-nav-group=\"employees\"", home);
+        Assert.Contains("href=\"/Employees\"", home);
 
         // Menu pages: "group › item" on a list, "group › item (link) › this page" inside it.
         var requests = await client.GetStringAsync("/RecruitmentRequests");

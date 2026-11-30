@@ -32,7 +32,7 @@
     <a asp-action="Export" asp-all-route-data="exportQuery" class="btn btn-outline-secondary"><i class="fa-solid fa-file-csv me-1"></i>Download CSV</a>
 </div>
 
-<ul class="nav nav-pills mb-3 flex-nowrap overflow-auto pb-1">
+<ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto section-tabs" aria-label="Reports">
     @foreach (var (key, title, _) in ReportKeys.All)
     {
         <li class="nav-item"><a class="nav-link text-nowrap @(f.Report == key ? "active" : "")" asp-action="Index" asp-route-report="@key"

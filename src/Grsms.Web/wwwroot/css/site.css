@@ -473,19 +473,36 @@ textarea.form-control { min-height: 6rem; }
 .alert-danger  { --bs-alert-bg: var(--tone-danger-soft);  --bs-alert-color: var(--tone-danger-ink); }
 .alert-secondary { --bs-alert-bg: var(--tone-admin-soft); --bs-alert-color: var(--tone-admin-ink); }
 
-/* Tabs: pill tabs (the active one dark), both .nav-pills and .nav-tabs. */
-.nav-tabs { border-bottom: 0; gap: 0.4rem; flex-wrap: wrap; }
-.nav-tabs .nav-link, .nav-pills .nav-link {
-    border: 0; border-radius: 999px; min-height: 2.5rem; padding: 0.45rem 1rem;
+/* UI clean-up batch 2 (30 Nov 2026): two kinds of tab that no longer look alike.
+   .nav-tabs  = SECTION tabs: switch to another page or topic (Applications / Screening / Talent pool, a report, a record's topic).
+                Underlined, on a line across the page.
+   .nav-pills = FILTER chips: narrow the list below (status, scope). Rounded chips, the chosen one filled. */
+.nav-tabs { border-bottom: 1px solid var(--grsms-glass-border); gap: 0.25rem; flex-wrap: wrap; }
+.nav-tabs .nav-link {
+    border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px; min-height: 2.75rem; padding: 0.5rem 0.9rem;
     display: inline-flex; align-items: center; gap: 0.4rem;
-    font-weight: 700; font-size: 0.9rem; color: var(--bs-body-color); background: var(--grsms-chip);
+    font-weight: 600; font-size: 0.95rem; color: var(--bs-secondary-color); background: transparent;
 }
-.nav-tabs .nav-link:hover, .nav-pills .nav-link:hover { background: color-mix(in srgb, var(--grsms-chip) 70%, var(--grsms-ink) 8%); color: var(--bs-emphasis-color); }
-.nav-tabs .nav-link.active, .nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-    background: var(--grsms-ink); color: var(--grsms-surface);
+.nav-tabs .nav-link:hover { color: var(--bs-emphasis-color); border-bottom-color: color-mix(in srgb, var(--grsms-brand) 35%, transparent); background: transparent; }
+.nav-tabs .nav-link.active { color: var(--bs-emphasis-color); border-bottom-color: var(--grsms-brand); background: transparent; font-weight: 700; }
+.nav-pills { gap: 0.4rem; }
+.nav-pills .nav-link {
+    border: 0; border-radius: 999px; min-height: 2.5rem; padding: 0.4rem 0.95rem;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    font-weight: 600; font-size: 0.85rem; color: var(--bs-body-color); background: var(--grsms-chip);
 }
-[data-bs-theme="dark"] .nav-tabs .nav-link.active, [data-bs-theme="dark"] .nav-pills .nav-link.active { background: var(--grsms-brand); color: #0f1412; }
+.nav-pills .nav-link:hover { background: color-mix(in srgb, var(--grsms-chip) 70%, var(--grsms-ink) 8%); color: var(--bs-emphasis-color); }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link { background: var(--grsms-ink); color: var(--grsms-surface); }
+[data-bs-theme="dark"] .nav-pills .nav-link.active { background: var(--grsms-brand); color: #0f1412; }
 .nav-tabs .nav-link .badge, .nav-pills .nav-link .badge { font-size: 0.72em; }
+/* Search results (Views/Search/Index.cshtml) */
+.search-hits li + li { border-top: 1px solid var(--grsms-glass-border); }
+.search-hits a { display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; padding: 0.6rem 0.25rem; text-decoration: none; color: inherit; border-radius: 0.5rem; }
+.search-hits a:hover { background: var(--grsms-chip); }
+.search-hit-main { font-weight: 600; min-width: 0; }
+.search-hit-number { font-variant-numeric: tabular-nums; color: var(--bs-secondary-color); font-weight: 500; margin-right: 0.35rem; }
+.search-hit-detail { grid-column: 1; font-size: 0.82rem; color: var(--bs-secondary-color); min-width: 0; overflow-wrap: anywhere; }
+.search-hit-status { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-weight: 500; }
 /* docs/37 C6: a tab row wider than the screen fades at the right edge, a hint that it scrolls (js/section-tabs.js). */
 .section-tabs { position: relative; }
 @media (max-width: 767.98px) { .section-tabs { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 2rem; } }

@@ -1,0 +1,71 @@
+@* UI clean-up batch 2 (30 Nov 2026): results of the top-bar search, one section per list the person may open
+   (Controllers/SearchController.cs). Each section shows the first few matches and links to its list with the same words. *@
+@using Grsms.Web.Controllers
+@model SearchResultsModel
+@{
+    ViewData["Title"] = Model.Query.Length > 0 ? $"Search: {Model.Query}" : "Search";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Search</h1>
+        <p>Requests, vacancies, candidates and employees, by number or name. You only see records you can open.</p>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" role="search" class="search-page-form mb-4">
+    <label for="search-q" class="visually-hidden">Search for</label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+        <input id="search-q" type="search" name="q" value="@Model.Query" class="form-control" maxlength="100"
+               placeholder="e.g. REQ-2026-0012, an applicant's name, Accountant" autofocus="@(Model.Query.Length == 0)" />
+        <button type="submit" class="btn btn-primary">Search</button>
+    </div>
+</form>
+
+@if (Model.Query.Length > 0)
+{
+    if (Model.Sections.Count == 0)
+    {
+        <p class="text-body-secondary">Search is for the recruitment and employee lists, and you can't open any of them.</p>
+    }
+    else if (Model.Total == 0)
+    {
+        <div class="dash-empty">
+            <i class="fa-solid fa-magnifying-glass d-block" aria-hidden="true"></i>
+            Nothing matches "@Model.Query". Try part of a number (e.g. 0012) or a single name.
+        </div>
+    }
+    else
+    {
+        <p class="small text-body-secondary mb-3">@Model.Total match@(Model.Total == 1 ? "" : "es") for "<strong>@Model.Query</strong>".</p>
+        @foreach (var s in Model.Sections.Where(s => s.Total > 0))
+        {
+            <section class="dash-card mb-3" aria-labelledby="sr-@(s.Title.Replace(" ", "-").ToLowerInvariant())">
+                <header class="dash-card-head">
+                    <h2 id="sr-@(s.Title.Replace(" ", "-").ToLowerInvariant())"><i class="@s.Icon" aria-hidden="true"></i> @s.Title <span class="text-body-secondary fw-normal">(@s.Total)</span></h2>
+                    @if (s.Total > s.Hits.Count)
+                    {
+                        <a class="view-more" href="@s.SeeAllUrl">See all @s.Total<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                    }
+                </header>
+                <ul class="search-hits list-unstyled mb-0">
+                    @foreach (var h in s.Hits)
+                    {
+                        <li>
+                            <a href="@h.Url">
+                                <span class="search-hit-main"><span class="search-hit-number">@h.Number</span> @h.Title</span>
+                                <span class="search-hit-detail">@h.Detail</span>
+                                <span class="badge text-bg-light border search-hit-status">@h.Status</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @foreach (var s in Model.Sections.Where(s => s.Total == 0))
+        {
+            <p class="dash-quiet mb-1">No @s.Title.ToLowerInvariant() match.</p>
+        }
+    }
+}

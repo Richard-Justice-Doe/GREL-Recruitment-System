@@ -28,7 +28,7 @@
             : preferred && names.indexOf(preferred) >= 0 ? preferred : names[0];
 
         var nav = document.createElement("ul");
-        nav.className = "nav nav-pills mb-3 flex-nowrap overflow-auto pb-1 section-tabs";
+        nav.className = "nav nav-tabs mb-3 flex-nowrap overflow-auto section-tabs"; // section tabs, not filter pills (batch 2, 30 Nov 2026)
         nav.setAttribute("role", "tablist");
         names.concat([all]).forEach(function (n) {
             var li = document.createElement("li");

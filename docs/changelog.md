@@ -4,6 +4,22 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Interface clean-up, batch 2 of 4 (navigation and search)
+
+**What changed**
+* **One search for staff.** The top-bar box now searches requests, vacancies, candidates and employees together and opens a results page (`SearchController`, `Views/Search/Index.cshtml`). Each section shows the first 5 matches and a *See all* link to its list with the same words. A section appears only for a list the person may open, and it uses that list's own service, so the usual row limits apply (an HOD finds only their departments' records, an employee only their own requests). On phones, a search button in the top bar opens the page. Candidates have no search.
+* **Tidier menu.** *Hiring & offers* moves into the Candidates group, and the Hiring group, which only ever had that one link, is gone. Any group that ends up with a single link for someone is shown as that link alone, without a heading (`_Sidebar.cshtml`). The breadcrumb for Hiring now reads *Candidates › Hiring & offers* (`MenuMap`).
+* **Section tabs and filters look different** (`site.css`):
+  * **Underlined tabs** switch to another page or topic: Applications / Screening / Talent pool, Vacancies / Job adverts, the report types, staff / candidate users, the survey types, and the topic tabs on long record pages (`section-tabs.js`).
+  * **Rounded chips** narrow the list below, such as status on the lists, plus the employee and *My team* tabs, which were section-style before.
+* **Breadcrumbs:** already shown by the layout on every menu and administration page; no change needed.
+
+**Checked:** 366/366 tests, including the new `SearchWebTests` (HR finds an employee by name and by number, and an employee does not; candidates are refused) and the updated menu test.
+
+**Not tested here:** the pages in a real browser.
+
+---
+
 ## 30 November 2026: Interface clean-up, batch 1 of 4 (less clutter)
 
 Users (HR, HODs, employees, candidates) said the interface was crowded and repetitive. This is the first of four batches; the next ones cover navigation and search, consistent filters and buttons, and the phone layout.

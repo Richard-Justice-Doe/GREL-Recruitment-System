@@ -437,6 +437,21 @@ Not a numbered phase. Full details are in the [change log](changelog.md).
 
 **Not tested here:** the add/remove-row buttons and the running total in a real browser (the page and its posted rows were exercised by the web tests).
 
+## ✅ Phase 31: Employee movements (30 November 2026)
+
+User guide [43 Movements](43-movements.md).
+
+**Delivered**
+* **Promotion, transfer, acting appointment, contract renewal and demotion**, raised by HR or the employee's Head of Department, then approved by the Head of Department, the HR Manager and the Managing Director.
+* **On approval**, the letter is filed in the personnel file. **On the effective date**, the daily job updates the employee and adds a job-history line.
+* **Acting appointments** send a reminder 14 days before they end, and the previous job comes back the day after.
+* **Permissions** `movements.view`, `movements.raise`, `movements.approve.hr`, `movements.approve.md`; a *Movements* link in the Employees menu, and approvals in *My tasks*.
+* New tables `EmployeeMovements` and `EmployeeMovementActions` (migration `Phase31_EmployeeMovements`). No salary is recorded.
+
+**Checked:** 374/374 tests (7 new movement tests). The migration was applied on MySQL 8.4 in Docker, and the pages load there.
+
+**Not done here:** a movement raised and approved end to end on Docker (no employees in the local database).
+
 ## ✅ Phase 28: Employee master record (11 November 2026)
 
 The first phase of "GRSMS Phase 2, the HR platform" ([30](30-hr-platform-impact-analysis.md)); user guide [31 Employees](31-employees.md). Additive only: no recruitment, onboarding or probation behaviour changed.

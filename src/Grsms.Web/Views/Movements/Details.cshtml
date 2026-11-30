@@ -43,7 +43,7 @@
 @if (!Model.IsOwn)
 {
     (bool Mine, string Title, string? Detail, string? Anchor) nextStep =
-        Model.CanDecide ? (true, "approve or reject", $"You decide the {StageName(Model.Status)} stage.", "your-decision")
+        Model.CanDecide ? (true, "approve or reject", (string?)$"You decide the {StageName(Model.Status)} stage.", (string?)"your-decision")
         : MovementWorkflow.IsInApproval(Model.Status) ? (false, $"Waiting for the {StageName(Model.Status)}", null, null)
         : Model.Status == MovementStatus.Approved ? (false, $"Approved: takes effect on {Model.EffectiveDate:d MMM yyyy}", null, null)
         : Model.Status == MovementStatus.Effected && Model.Type == MovementType.ActingAppointment ? (false, $"Acting until {Model.EndDate:d MMM yyyy}", null, null)

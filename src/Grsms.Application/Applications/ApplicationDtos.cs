@@ -130,6 +130,9 @@ public record MyApplicationDetailsDto
     public IReadOnlyList<(string What, DateTime When)> Timeline { get; init; } = [];
 
     public bool CanWithdraw { get; init; }
+
+    /// <summary>Withdrawn, and the vacancy is still open: the applicant may take the withdrawal back.</summary>
+    public bool CanUndoWithdrawal { get; init; }
 }
 
 // ===================================================================== Staff view

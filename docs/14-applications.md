@@ -36,7 +36,7 @@ Received → Under review → Shortlisted → Interview → Offer → Hired
 
 The tracker and *Updates* list show where your application is. If it is not taken further, the next step shows a ✗ and you receive a polite email. The recruitment team's internal reasons are never shown to applicants.
 
-You can **withdraw** an application at any time before an offer. A withdrawn application cannot be sent again for the same vacancy.
+You can **withdraw** an application at any time before an offer. Changed your mind? Until the vacancy closes, **Undo my withdrawal** on the application brings it back to where it was (30 November 2026). You cannot send a second application for the same vacancy: undoing the withdrawal is the way back.
 
 ## For the recruitment team
 

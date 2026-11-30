@@ -193,9 +193,21 @@
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-2">Changed your mind?</h2>
                     <form asp-action="Withdraw" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Withdraw this application? You cannot apply for this vacancy again.">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Withdraw this application? You can undo this until the vacancy closes (@Model.ClosingDate.ToString("dd MMM yyyy")).">
                             Withdraw my application
                         </button>
+                    </form>
+                </div>
+            </div>
+        }
+        @if (Model.CanUndoWithdrawal)
+        {
+            <div class="card glass mb-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-2">Changed your mind again?</h2>
+                    <p class="small text-body-secondary mb-2">You can take back your withdrawal until the vacancy closes on @Model.ClosingDate.ToString("dd MMM yyyy"). Your application continues where it was.</p>
+                    <form asp-action="UndoWithdrawal" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Undo my withdrawal</button>
                     </form>
                 </div>
             </div>

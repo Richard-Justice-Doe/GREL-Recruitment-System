@@ -61,7 +61,10 @@ public class ApplicationService(
         var (_, v, error) = await LoadAdvertAsync(advertNumber, ct);
         if (v is null) return (false, error, null);
         var existing = (await applications.ListAsync(a => a.VacancyId == v.Id && a.ApplicantUserId == MyId, ct)).FirstOrDefault();
-        return existing is null ? (true, null, null) : (false, "You have already applied for this vacancy.", existing.Id);
+        if (existing is null) return (true, null, null);
+        return (false, existing.Status == ApplicationStatus.Withdrawn
+            ? "You withdrew your application for this vacancy. Open it to undo the withdrawal."
+            : "You have already applied for this vacancy.", existing.Id);
     }
 
     /// <summary>The apply page for an advert, or the reason the user cannot apply.</summary>
@@ -227,10 +230,38 @@ public class ApplicationService(
                 ApplicationAction.ReviewStarted => "Your application is being reviewed",
                 ApplicationAction.NotSuccessful => "Outcome: not successful this time",
                 ApplicationAction.Withdrawn => "You withdrew your application",
+                ApplicationAction.WithdrawalUndone => "You took back your withdrawal",
                 _ => EnumText.Label(x.Action)
             }, x.ActionAt)).ToList(),
-            CanWithdraw = ApplicationWorkflow.CanWithdraw(a.Status)
+            CanWithdraw = ApplicationWorkflow.CanWithdraw(a.Status),
+            CanUndoWithdrawal = ApplicationWorkflow.CanUndoWithdrawal(a.Status, v, Today)
         };
+    }
+
+    /// <summary>
+    /// 30 November 2026: the applicant takes back their withdrawal while the vacancy is still open. The same application
+    /// (same number, documents and history) returns to the status it had when it was withdrawn, and the recruiter is told.
+    /// </summary>
+    public async Task<Result> UndoWithdrawalAsync(int id, CancellationToken ct = default)
+    {
+        var a = await applications.GetWithHistoryAsync(id, ct);
+        if (a is null || a.ApplicantUserId != MyId) return Result.Failure("Application not found.");
+        var v = await vacancies.GetByIdAsync(a.VacancyId, ct);
+        if (v is null || !ApplicationWorkflow.CanUndoWithdrawal(a.Status, v, Today))
+            return Result.Failure(a.Status == ApplicationStatus.Withdrawn
+                ? "This vacancy is no longer accepting applications, so the withdrawal cannot be undone."
+                : "This application is not withdrawn.");
+
+        var back = a.Actions.Where(x => x.Action == ApplicationAction.Withdrawn).OrderBy(x => x.ActionAt).ThenBy(x => x.Id)
+            .LastOrDefault()?.FromStatus ?? ApplicationStatus.Submitted;
+        a.RecordStep(ApplicationAction.WithdrawalUndone, back, MyId, me.FullName ?? a.FullName, null, DateTime.UtcNow);
+        var saved = await SaveAsync(ct);
+        if (saved.Succeeded)
+            await mailer.ToUserAsync(v.RecruiterUserId, $"{a.ApplicationNumber} is back: withdrawal undone",
+                $"{WorkflowMailer.Enc(a.FullName)} took back their withdrawal for <b>{WorkflowMailer.Enc(v.JobTitle)}</b>. " +
+                $"The application is back at <b>{WorkflowMailer.Enc(EnumText.Label(back))}</b>.",
+                links.Application(a.Id), $"Open application {a.ApplicationNumber}", ct);
+        return saved;
     }
 
     public async Task<Result> WithdrawAsync(int id, CancellationToken ct = default)

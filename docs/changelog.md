@@ -4,6 +4,31 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Applicants can undo a withdrawal
+
+**What changed**
+* **Undo my withdrawal.** An applicant who withdrew can take it back on *My applications → the application* while the vacancy is still open (published and before its closing date). It is the same application, with the same number, documents and history. It goes back to the status it had when it was withdrawn, and the recruiter is emailed. The history shows *Withdrawal undone by the applicant*.
+* The withdraw confirmation now says the withdrawal can be undone until the closing date. Before, it said "You cannot apply for this vacancy again".
+* On the careers page, someone who withdrew is told to open their application to undo it, instead of "You have already applied".
+* Applying a second time for the same vacancy is still refused (one application per person per vacancy). Undoing is the way back.
+* Files: `ApplicationWorkflow.CanUndoWithdrawal`, `ApplicationService.UndoWithdrawalAsync`, `MyApplicationsController.UndoWithdrawal`, `Views/MyApplications/Details.cshtml`, new history action `WithdrawalUndone` (stored as text, so no database change).
+
+**Checked:** new test `An_applicant_can_undo_a_withdrawal_until_the_vacancy_closes`: back to *Under review*, nobody else can undo it, and no undo once the vacancy has closed.
+
+---
+
+## 30 November 2026: Search on MySQL fixed; Movements (Phase 31) checked on Docker
+
+**What changed**
+* **Search failed on MySQL** (error page) in global search, the Employees list, the Users list and the talent pool. The Oracle MySQL provider writes `LIKE … ESCAPE '\'`, which MySQL reads as an escaped quote. The tests use SQLite, which accepts it. The escape character is now `!`, which works on both (`EmployeeRepository`, `ApplicationRepository`, `UserAdminService`).
+* **Movements** (Phase 31, [43 Movements](43-movements.md)): the Docker app was rebuilt, and the migration created `EmployeeMovements` and `EmployeeMovementActions` on MySQL 8.4.
+
+**Checked:** signed in as the admin on Docker. Home, Movements, Employees, Search (including `%`, `_` and `!` in the search text), Users, Talent pool, Reports, Requests, Vacancies, Applications, Interviews, Onboarding and Probation all load with no errors in the log.
+
+**Not tested here:** raising and approving a movement on Docker (the local database has no employees), and phone screenshots.
+
+---
+
 ## 30 November 2026: Interface clean-up, batch 4 of 4 (phones)
 
 **What changed**

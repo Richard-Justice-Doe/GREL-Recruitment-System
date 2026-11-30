@@ -257,6 +257,16 @@ public class MyApplicationsController(ApplicationService applications, Applicati
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    /// <summary>30 November 2026: take back a withdrawal while the vacancy is still open.</summary>
+    [HttpPost]
+    public async Task<IActionResult> UndoWithdrawal(int id, CancellationToken ct)
+    {
+        var result = await applications.UndoWithdrawalAsync(id, ct);
+        if (result.Succeeded) Success("Your withdrawal has been undone. Your application is active again.");
+        else Fail(result);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     public async Task<IActionResult> Download(int id, int attachmentId, string? view, CancellationToken ct)
     {
         var file = await applications.OpenMyDocumentAsync(id, attachmentId, ct);

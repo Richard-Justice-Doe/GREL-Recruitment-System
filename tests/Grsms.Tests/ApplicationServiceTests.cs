@@ -235,6 +235,45 @@ public class ApplicationServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_applicant_can_undo_a_withdrawal_until_the_vacancy_closes()
+    {
+        var (vacancyId, advert) = await LiveAdvertAsync();
+        AsCandidate();
+        await CompleteProfileAsync();
+        var id = await ApplyAsync(advert);
+
+        // Under review, then withdrawn: applying again is refused, but the careers page points to the undo.
+        AsRecruiter();
+        Assert.True((await Run(s => s.StartReviewAsync(id))).Succeeded);
+        AsCandidate();
+        Assert.False((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded); // not withdrawn yet
+        Assert.True((await Run(s => s.WithdrawAsync(id))).Succeeded);
+        var status = await Run(s => s.GetApplyStatusAsync(advert));
+        Assert.False(status.CanApply);
+        Assert.Equal(id, status.ExistingApplicationId);
+        Assert.Contains("undo", status.Reason!, StringComparison.OrdinalIgnoreCase);
+        Assert.True((await Run(s => s.GetMineAsync(id)))!.CanUndoWithdrawal);
+
+        // Someone else cannot undo it; the applicant can, and it is back where it was, with the step in its history.
+        AsCandidate(_candidate2);
+        Assert.False((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded);
+        AsCandidate();
+        Assert.True((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded);
+        var mine = (await Run(s => s.GetMineAsync(id)))!;
+        Assert.Equal(ApplicationStatus.UnderReview, mine.Status);
+        Assert.True(mine.CanWithdraw);
+        Assert.False(mine.CanUndoWithdrawal);
+        Assert.Contains(mine.Timeline, t => t.What == "You took back your withdrawal");
+
+        // Withdrawn again after the vacancy closed: no undo any more.
+        Assert.True((await Run(s => s.WithdrawAsync(id))).Succeeded);
+        await Db(async db => { (await db.Vacancies.FindAsync(vacancyId))!.Status = VacancyStatus.Closed; return await db.SaveChangesAsync(); });
+        Assert.False((await Run(s => s.GetMineAsync(id)))!.CanUndoWithdrawal);
+        Assert.False((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded);
+        Assert.Equal(ApplicationStatus.Withdrawn, (await Run(s => s.GetMineAsync(id)))!.Status);
+    }
+
+    [Fact]
     public async Task Recruiters_review_and_the_internal_reason_never_reaches_the_applicant()
     {
         var (_, advert) = await LiveAdvertAsync();

@@ -119,7 +119,10 @@ public enum ApplicationAction
     // Phase 15: ATS screening (never shown to the applicant)
     [Display(Name = "Automatically rejected by the ATS")] AtsRejected,
     [Display(Name = "ATS rejection overridden")] AtsOverridden,
-    [Display(Name = "ATS rejection cleared on re-screening")] AtsCleared
+    [Display(Name = "ATS rejection cleared on re-screening")] AtsCleared,
+
+    // 30 November 2026: the applicant took back their withdrawal (vacancy still open); the application is back where it was.
+    [Display(Name = "Withdrawal undone by the applicant")] WithdrawalUndone
 }
 
 /// <summary>A recommendation on whether to shortlist an application (Phase 6).</summary>

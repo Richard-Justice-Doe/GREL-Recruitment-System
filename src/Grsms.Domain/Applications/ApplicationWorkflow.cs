@@ -53,6 +53,13 @@ public static class ApplicationWorkflow
 
     public static bool IsActive(ApplicationStatus s) => Active.Contains(s);
     public static bool CanWithdraw(ApplicationStatus s) => IsActive(s) && s != ApplicationStatus.Offer;
+
+    /// <summary>
+    /// 30 November 2026: a withdrawn application can be taken back by the applicant while its vacancy is still open for
+    /// applications (published, closing date not passed). It returns to the status it had when it was withdrawn.
+    /// </summary>
+    public static bool CanUndoWithdrawal(ApplicationStatus s, Vacancy v, DateOnly today) =>
+        s == ApplicationStatus.Withdrawn && VacancyWorkflow.IsOpenForApplications(v, today);
     public static bool CanStartReview(ApplicationStatus s) => s == ApplicationStatus.Submitted;
     public static bool CanMarkNotSuccessful(ApplicationStatus s) => s is ApplicationStatus.Submitted or ApplicationStatus.UnderReview;
 

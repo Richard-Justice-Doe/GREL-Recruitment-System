@@ -4,6 +4,14 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Movements raised by HR go straight to the MD
+
+**What changed:** a movement raised by an HR Manager skips the Head of Department and HR stages and goes straight to the Managing Director. The Head of the employee's department is emailed for information. Movements raised by the Head already went HR → MD; that is unchanged. Raised by anyone else (e.g. an HR Administrator), it still goes HOD → HR → MD. See [43 Movements](43-movements.md). Files: `MovementService.RaiseAsync`, `Movement.cs` (rules comment).
+
+**Checked:** 375/375 tests. `MovementServiceTests`: an HR-raised promotion goes straight to the MD, and the Head has nothing to approve but can still open it. A new test shows an HR Manager who also holds MD rights still cannot approve a movement they raised.
+
+---
+
 ## 30 November 2026: Applicants can undo a withdrawal
 
 **What changed**

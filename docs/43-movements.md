@@ -25,7 +25,15 @@ Raised ─► 1. Head of Department ─► 2. HR Manager ─► 3. Managing Dire
                 └──────────── reject (with a reason) ─► Rejected                  acting: ─(day after end date)─► Ended
 ```
 
-* **Stage 1** is the Head of the employee's department. It is skipped when that Head raised the movement, when the department has no Head, or when the employee *is* the Head.
+* **Whoever raises it skips their own stage and the ones before it:**
+
+  | Raised by | Approved by |
+  |---|---|
+  | the Head of the employee's department | HR Manager → Managing Director |
+  | an HR Manager | Managing Director only. The Head of Department is emailed for information and can still open it. |
+  | anyone else (e.g. an HR Administrator) | Head of Department → HR Manager → Managing Director |
+
+* **Stage 1** is also skipped when the department has no Head, or when the employee *is* the Head.
 * Each approver is emailed and sees the movement under *My tasks* on the Home page.
 * **Reject** needs a reason. **Cancel** is open to whoever raised the movement, or an HR Manager, until it takes effect, and also needs a reason.
 * **Nobody** raises or decides a movement about themselves, decides one they raised, or decides two stages of the same movement.

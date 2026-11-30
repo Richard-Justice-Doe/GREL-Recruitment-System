@@ -56,6 +56,8 @@ public enum MovementAction
 ///
 ///   * Stage 1 is decided by the Head of the employee's department (when the movement was raised). When that Head raises
 ///     it, or the department has no Head (or the employee IS the Head), it starts at stage 2.
+///   * Raised by HR (someone who approves the HR Manager stage): it starts at stage 3, the Managing Director (30 Nov 2026);
+///     the Head is emailed for information.
 ///   * Nobody raises or decides a movement about themselves.
 ///   * One open movement per employee: a new one can be raised only when the last is final (an acting appointment in effect
 ///     counts as open until it ends).

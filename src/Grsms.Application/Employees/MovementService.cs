@@ -186,14 +186,17 @@ public class MovementService(
 
         var now = DateTime.UtcNow;
         var hod = (await departments.GetByIdAsync(e.DepartmentId, ct))?.HeadOfDepartmentUserId;
-        var startsAtHod = hod is not null && hod != e.UserId && hod != me.UserId;
+        // 30 Nov 2026: the stages up to and including the raiser's own are skipped. Raised by the Head: HR → MD.
+        // Raised by HR (an HR Manager, who approves the HR stage): straight to the MD; the Head is told for information.
+        var byHr = MayApproveHr;
+        var startsAtHod = !byHr && hod is not null && hod != e.UserId && hod != me.UserId;
         var n = await numbers.NextAsync($"MOV-{now.Year}", ct);
         m.Number = $"MOV-{now.Year}-{n:0000}";
         m.EmployeeName = (await users.GetDisplayNamesAsync([e.UserId], ct)).GetValueOrDefault(e.UserId, e.EmployeeNumber);
         m.EffectiveDate = form.EffectiveDate!.Value;
         m.EndDate = type == MovementType.ActingAppointment ? form.EndDate : null;
         (m.Reason, m.LetterNote, m.RaisedByUserId, m.HodUserId) = (reason!, note, me.UserId!, startsAtHod ? hod : null);
-        m.Status = startsAtHod ? MovementStatus.HodApproval : MovementStatus.HrApproval;
+        m.Status = byHr ? MovementStatus.MdApproval : startsAtHod ? MovementStatus.HodApproval : MovementStatus.HrApproval;
         m.StatusChangedAt = now;
         m.RecordStep(MovementAction.Raised, m.Status, me.UserId, scope.UserName, null, now);
         movements.Add(m);
@@ -201,6 +204,11 @@ public class MovementService(
         if (!saved.Succeeded) return Result.Failure<int>([.. saved.Errors]);
 
         await TellApproverAsync(m, ct);
+        if (byHr && hod is not null && hod != e.UserId && hod != me.UserId)
+            await mailer.ToUserAsync(hod, $"Movement {m.Number} raised by HR",
+                $"HR raised a {E(EnumText.Label(m.Type).ToLowerInvariant())} for <b>{E(m.EmployeeName)}</b> ({E(m.EmployeeNumber)}), " +
+                $"with effect from {m.EffectiveDate.ToString("d MMMM yyyy", Gb)}. It goes straight to the Managing Director; this is for your information.",
+                links.Movement(m.Id), "Open the movement", ct);
         return Result.Success(m.Id);
     }
 

@@ -168,30 +168,47 @@ public class MovementServiceTests : OnboardingTestBase
     public async Task Nobody_approves_what_they_raised_or_two_stages_of_the_same_movement()
     {
         await SetUpAsync();
+        // 30 Nov 2026: raised by HR (an HR Manager): the Head's and HR's stages are skipped, straight to the MD.
         AsHrManager();
         var id = await RaiseAsync(Promotion());
-        Assert.Equal((MovementStatus.HodApproval, _hod), ((await MovementAsync(id)).Status, (await MovementAsync(id)).HodUserId));
-
-        // Only the Head decides stage 1.
-        Assert.False((await RunMoves(s => s.ApproveAsync(id, null))).Succeeded);
+        Assert.Equal((MovementStatus.MdApproval, null as string), ((await MovementAsync(id)).Status, (await MovementAsync(id)).HodUserId));
+        Assert.False((await RunMoves(s => s.ApproveAsync(id, null))).Succeeded); // not the MD (and raised it)
         AsHod();
-        Assert.Equal(id, Assert.Single(await RunMoves(s => s.MyWorkAsync())).Id);
-        await ApproveAsync(id);
-
-        // The HR Manager raised it: another HR Manager must approve.
-        AsHrManager();
         Assert.Empty(await RunMoves(s => s.MyWorkAsync()));
-        Assert.Contains("raised", Assert.Single((await RunMoves(s => s.ApproveAsync(id, null))).Errors));
-        Assert.Contains("raised", (await RunMoves(s => s.GetAsync(id)))!.DecideBlockedReason);
+        Assert.NotNull(await RunMoves(s => s.GetAsync(id))); // the Head still sees it (their department)
 
-        // Someone holding both HR and MD approvals decides only one of the two stages.
-        var both = await _db.CreateUserAsync("hrmd@grel.test", 1, Roles.HrManager, Roles.ManagingDirector);
-        As(both, Roles.HrManager, Roles.ManagingDirector);
-        await ApproveAsync(id);
-        Assert.Contains("earlier stage", Assert.Single((await RunMoves(s => s.ApproveAsync(id, null))).Errors));
         AsMd();
         await ApproveAsync(id);
         Assert.Equal(MovementStatus.Effected, (await MovementAsync(id)).Status);
+
+        // Raised by the Head: HR then the MD. Someone holding both HR and MD approvals decides only one of the two stages.
+        var both = await _db.CreateUserAsync("hrmd@grel.test", 1, Roles.HrManager, Roles.ManagingDirector);
+        AsHod();
+        var renewal = await RaiseAsync(new MovementForm
+        {
+            EmployeeId = _kwameId, Type = MovementType.ContractRenewal, ToEmploymentType = EmploymentType.FixedTermContract,
+            ToContractEndDate = Today.AddYears(1), EffectiveDate = Today, Reason = "Renewed for one more year."
+        });
+        Assert.Equal(MovementStatus.HrApproval, (await MovementAsync(renewal)).Status);
+        As(both, Roles.HrManager, Roles.ManagingDirector);
+        await ApproveAsync(renewal);
+        Assert.Contains("earlier stage", Assert.Single((await RunMoves(s => s.ApproveAsync(renewal, null))).Errors));
+        AsMd();
+        await ApproveAsync(renewal);
+        Assert.Equal(MovementStatus.Effected, (await MovementAsync(renewal)).Status);
+    }
+
+    [Fact]
+    public async Task An_HR_Manager_cannot_approve_a_movement_they_raised_even_with_MD_rights()
+    {
+        await SetUpAsync();
+        var both = await _db.CreateUserAsync("hrmd@grel.test", 1, Roles.HrManager, Roles.ManagingDirector);
+        As(both, Roles.HrManager, Roles.ManagingDirector);
+        var id = await RaiseAsync(Promotion());
+        Assert.Equal(MovementStatus.MdApproval, (await MovementAsync(id)).Status);
+        Assert.Empty(await RunMoves(s => s.MyWorkAsync()));
+        Assert.Contains("raised", Assert.Single((await RunMoves(s => s.ApproveAsync(id, null))).Errors));
+        Assert.Contains("raised", (await RunMoves(s => s.GetAsync(id)))!.DecideBlockedReason);
     }
 
     [Fact]

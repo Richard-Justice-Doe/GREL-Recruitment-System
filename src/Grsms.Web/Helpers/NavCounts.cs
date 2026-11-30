@@ -25,6 +25,7 @@ public class NavCounts(
     Application.Notifications.INotificationCenter notifications,
     Application.Common.Interfaces.ICurrentUserService me,
     Application.Applications.AtsService ats,
+    Application.Employees.TeamService team,
     IMemoryCache cache,
     IConfiguration config)
 {
@@ -83,7 +84,9 @@ public class NavCounts(
         var onboardingTasks = await onboarding.CountMyTasksAsync(ct);
         // Phase 15: ATS rejections waiting for a reviewer to confirm or override.
         int? atsAwaiting = (await auth.AuthorizeAsync(user, Policies.Applications)).Succeeded ? await ats.AwaitingHrCountAsync(ct) : null;
-        return new Counts(awaitingMe, open, toApprove, scorecards, onboardingTasks, unread, atsAwaiting);
+        // 30 Nov 2026 (docs/42): how many people I manage, for the "My team" link (hidden at 0).
+        var teamSize = await team.CountAsync(ct);
+        return new Counts(awaitingMe, open, toApprove, scorecards, onboardingTasks, unread, atsAwaiting, teamSize);
     }
 
     /// <param name="RequestsAwaitingMe">Requests waiting for my decision (null: cannot see requests).</param>
@@ -93,6 +96,7 @@ public class NavCounts(
     /// <param name="OnboardingTasksToDo">Open onboarding checklist items assigned to me.</param>
     /// <param name="UnreadNotifications">Unread notifications (the bell).</param>
     /// <param name="AtsAwaitingHr">Phase 15: held ATS rejections I could decide (null: cannot see applications).</param>
+    /// <param name="TeamSize">30 Nov 2026: people I manage (direct reports and, as a HOD, my departments); 0 = no "My team" link.</param>
     public record Counts(int? RequestsAwaitingMe, int? OpenVacancies, int? VacanciesToApprove, int? ScorecardsToDo, int? OnboardingTasksToDo,
-        int UnreadNotifications, int? AtsAwaitingHr);
+        int UnreadNotifications, int? AtsAwaitingHr, int TeamSize = 0);
 }

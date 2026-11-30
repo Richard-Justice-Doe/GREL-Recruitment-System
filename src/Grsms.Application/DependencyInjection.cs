@@ -96,6 +96,7 @@ public static class DependencyInjection
         // Phase 28 (docs/30): the employee master record, job history and grades
         services.AddScoped<Employees.EmployeeLifecycle>();
         services.AddScoped<Employees.EmployeeService>();
+        services.AddScoped<Employees.TeamService>(); // 30 Nov 2026: My team (docs/42)
         services.AddScoped<Employees.EmployeePhotoService>(); // 17 Nov 2026: employee directory
         services.AddScoped<Employees.ProfileCompletionService>();
         services.AddScoped<Celebrations.CelebrationService>(); // 17 Nov 2026

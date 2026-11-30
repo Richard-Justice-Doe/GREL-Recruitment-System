@@ -48,7 +48,7 @@ Complexity: S = days, M = 1-2 weeks, L = 3+ weeks.
 | **Offer drafts** after the hiring approval | One click to send a correct offer | S | 2 | docs/26 Phase 24 |
 | **Movements** (promotion, transfer, acting, **demotion**, contract renewal) with approvals and letters | Career changes recorded and approved, never overwritten | M | 2 | docs/30 Phase 31 |
 | **HR analytics page**: trends by month, time to hire by stage, onboarding completion time, confirmation / extension / failure rates, **cost per hire** | Management dashboard | M | 2 | New |
-| **Manager dashboard**: a HOD's team, leave, probations, contracts ending | HODs manage without asking HR | S | 2 | With Phase 30 |
+| ✅ **Manager dashboard** (done 30 Nov 2026 as *My team*, [docs/42](42-my-team.md); leave to be added with Phase 30): a HOD's team, leave, probations, contracts ending | HODs manage without asking HR | S | 2 | With Phase 30 |
 | **People directory for all staff** (name, department, site, position, phone) | Find colleagues | S | 3 | Phase 29, if approved (question E2) |
 | **Site filter** on Employees | Plantation sites | S | 3 | Any time |
 

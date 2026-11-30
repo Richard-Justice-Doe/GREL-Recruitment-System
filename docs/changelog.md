@@ -4,6 +4,26 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: My team, the manager dashboard
+
+The "Manager dashboard" from the docs/35 roadmap. User guide: [42 My team](42-my-team.md).
+
+**What changed**
+* **New page *Employees → My team*** (`Application/Employees/TeamService.cs`, `Web/Controllers/TeamController.cs`, `Web/Views/Team/Index.cshtml`). It shows a manager's figures, what needs their attention (probation steps, contracts ending within 90 days, induction tasks), what is coming up in the next 14 days (new starters, birthdays, work anniversaries), and the team list.
+* **Who is on the team** is worked out from the records, with no new permission:
+  * Heads of Department get their departments, with a *Direct reports* tab;
+  * line managers get the people who report to them.
+  * Nobody is on their own team, and separated staff are left out.
+* **Menu:** the link shows only for people with a team. `NavCounts` gets `TeamSize`, cached with the other menu numbers. `MenuMap` places the page under Employees.
+* **Nothing is newly visible.** Names link to the employee record only where the person could already open it, and no money figures are shown.
+* No database change.
+
+**Checked:** 364/364 tests, including the new `TeamServiceTests` (3) and a web test for the page and the refusal.
+
+**Not tested here:** the page in a real browser, including the phone layout (exercised as HTML by the web tests).
+
+---
+
 ## 30 November 2026: Security fixes L3 and L5: notification open is a POST, contact details masked in logs
 
 The two remaining low-risk items of the security assessment ([41](41-security-assessment.md), §12.2) that needed only code.

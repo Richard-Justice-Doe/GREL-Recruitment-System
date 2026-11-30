@@ -120,4 +120,42 @@ public class EmployeeWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebF
         Assert.Contains("/Account/AccessDenied", (await employee.GetAsync("/Employees")).Headers.Location!.ToString());
         Assert.DoesNotContain("/Employees\"", await employee.GetStringAsync("/"));
     }
+
+    /// <summary>30 Nov 2026 (docs/42): My team, for a Head of Department; refused to someone who manages nobody.</summary>
+    [Fact]
+    public async Task A_head_of_department_opens_my_team_and_staff_without_a_team_cannot()
+    {
+        const int department = 7;
+        await UserAsync("t.hod@grel.test", Roles.HeadOfDepartment);
+        await UserAsync("t.member@grel.test", Roles.Employee);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Grsms.Infrastructure.Persistence.ApplicationDbContext>();
+            var hodId = db.Users.Single(u => u.Email == "t.hod@grel.test").Id;
+            var member = db.Users.Single(u => u.Email == "t.member@grel.test");
+            member.FullName = "Adwoa Team";
+            db.Users.Single(u => u.Id == hodId).DepartmentId = department;
+            member.DepartmentId = department;
+            (await db.Departments.FindAsync(department))!.HeadOfDepartmentUserId = hodId;
+            db.Employees.Add(new Grsms.Domain.Employees.Employee
+            {
+                EmployeeNumber = "GREL-TEAM-1", UserId = member.Id, PositionTitle = "Storekeeper", DepartmentId = department, SiteId = 1,
+                HireDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-1), Status = Grsms.Domain.Employees.EmployeeStatus.OnProbation,
+                StatusChangedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var hod = await SignedInAsync("t.hod@grel.test", Roles.HeadOfDepartment);
+        Assert.Contains("href=\"/Team\"", await hod.GetStringAsync("/"));
+        var page = await hod.GetStringAsync("/Team");
+        Assert.Contains("My team", page);
+        Assert.Contains("Adwoa Team", page);
+        Assert.Contains("Storekeeper", page);
+        Assert.Contains("On probation", page);
+
+        var nobody = await SignedInAsync("t.nobody@grel.test", Roles.Employee);
+        Assert.DoesNotContain("href=\"/Team\"", await nobody.GetStringAsync("/"));
+        Assert.Contains("/Account/AccessDenied", (await nobody.GetAsync("/Team")).Headers.Location!.ToString());
+    }
 }

@@ -1,0 +1,196 @@
+@* 30 November 2026 (docs/42): My team, for Heads of Department and line managers. Nothing here is new data: it gathers what a
+   manager already sees on other pages. Rows link to the employee record only when the manager may open it. *@
+@model TeamDashboardDto
+@{
+    ViewData["Title"] = "My team";
+    var gb = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    string Day(DateOnly d) => d.ToString("ddd d MMM yyyy", gb);
+    string In(DateOnly d) => (d.DayNumber - today.DayNumber) switch
+    {
+        < 0 and var n => $"{-n} day{(n == -1 ? "" : "s")} overdue",
+        0 => "today",
+        1 => "tomorrow",
+        var n => $"in {n} days"
+    };
+    var showTabs = Model.HeadsDepartments && Model.DirectCount > 0 && Model.DirectCount != Model.DepartmentCount;
+}
+
+<div class="page-header">
+    <div>
+        <h1>My team</h1>
+        <p>@(Model.Scope == TeamService.Department
+                ? "Everyone in the departments you head."
+                : "The people who report to you: you are their line manager, or you head their department and they have no line manager.")
+           Line managers are set with <em>Update job details</em> on the employee.</p>
+    </div>
+    @* CanOpen needs "Open employees", which also opens the organisation chart. *@
+    @if (Model.Members.Any(m => m.CanOpen))
+    {
+        <a asp-controller="Employees" asp-action="OrgChart" class="btn btn-outline-secondary"><i class="fa-solid fa-sitemap me-1"></i>Organisation chart</a>
+    }
+</div>
+
+@if (showTabs)
+{
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link @(Model.Scope == TeamService.Department ? "active" : "")" asp-route-scope="@TeamService.Department">Whole department <span class="badge text-bg-light">@Model.DepartmentCount</span></a></li>
+        <li class="nav-item"><a class="nav-link @(Model.Scope == TeamService.Direct ? "active" : "")" asp-route-scope="@TeamService.Direct">Direct reports <span class="badge text-bg-light">@Model.DirectCount</span></a></li>
+    </ul>
+}
+
+<div class="kpi-grid mb-3">
+    @foreach (var (title, icon, count, tone) in new[]
+             {
+                 ("Team members", "fa-people-group", Model.Members.Count, "tone-hire"),
+                 ("On probation", "fa-user-clock", Model.OnProbation, "tone-probation"),
+                 ($"Contracts ending in {TeamService.ContractWindowDays} days", "fa-file-signature", Model.ContractsEnding.Count, "tone-offer"),
+                 ("New starters on the way", "fa-door-open", Model.NewStarters.Count, "tone-onboard"),
+             })
+    {
+        <section class="dash-card kpi-card @tone">
+            <header class="kpi-head"><i class="fa-solid @icon"></i> <span>@title</span></header>
+            <div class="kpi-figure"><span class="kpi-value">@count.ToString("N0")</span></div>
+        </section>
+    }
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <section class="dash-card h-100" aria-labelledby="attention-title">
+            <header class="dash-card-head">
+                <h2 id="attention-title"><i class="fa-solid fa-list-check"></i> Needs your attention</h2>
+            </header>
+            @if (Model.Attention == 0)
+            {
+                <div class="dash-empty"><i class="fa-regular fa-circle-check"></i><div>Nothing is waiting for you.</div></div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var w in Model.ProbationWork)
+                    {
+                        <li class="list-group-item bg-transparent d-flex justify-content-between gap-3">
+                            <span><i class="fa-solid fa-user-clock text-body-secondary me-2" aria-hidden="true"></i><a asp-controller="Probation" asp-action="Details" asp-route-id="@w.ProbationId" class="fw-semibold text-decoration-none">@w.Step</a>: @w.EmployeeName <span class="small text-body-secondary">@w.Number</span></span>
+                            @if (w.Due is { } due)
+                            {
+                                <small class="text-nowrap @(due < today ? "text-danger fw-semibold" : "text-body-secondary")">due @Day(due) (@In(due))</small>
+                            }
+                        </li>
+                    }
+                    @foreach (var m in Model.ContractsEnding)
+                    {
+                        <li class="list-group-item bg-transparent d-flex justify-content-between gap-3">
+                            <span><i class="fa-solid fa-file-signature text-body-secondary me-2" aria-hidden="true"></i>Contract ending: @if (m.CanOpen) { <a asp-controller="Employees" asp-action="Details" asp-route-id="@m.EmployeeId" class="fw-semibold text-decoration-none">@m.Name</a> } else { <span class="fw-semibold">@m.Name</span> } <span class="small text-body-secondary">@m.PositionTitle</span></span>
+                            <small class="text-nowrap text-body-secondary">@Day(m.ContractEndDate!.Value) (@In(m.ContractEndDate!.Value))</small>
+                        </li>
+                    }
+                    @foreach (var t in Model.InductionTasks)
+                    {
+                        <li class="list-group-item bg-transparent d-flex justify-content-between gap-3">
+                            <span><i class="fa-solid fa-clipboard-check text-body-secondary me-2" aria-hidden="true"></i><a asp-controller="Onboarding" asp-action="Details" asp-route-id="@t.OnboardingId" class="fw-semibold text-decoration-none">@t.Title</a>: @t.EmployeeName <span class="small text-body-secondary">@t.JobTitle</span></span>
+                            @if (t.DueDate is { } due)
+                            {
+                                <small class="text-nowrap @(due < today ? "text-danger fw-semibold" : "text-body-secondary")">due @Day(due) (@In(due))</small>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="dash-card h-100" aria-labelledby="coming-title">
+            <header class="dash-card-head">
+                <h2 id="coming-title"><i class="fa-regular fa-calendar"></i> Coming up</h2>
+            </header>
+            @{
+                var starters = Model.NewStarters.Where(s => s.StartDate <= today.AddDays(TeamService.ComingUpDays)).ToList();
+                var later = Model.NewStarters.Count - starters.Count;
+            }
+            @if (starters.Count == 0 && Model.ComingUp.Count == 0)
+            {
+                <div class="dash-empty"><i class="fa-regular fa-calendar"></i><div>Nothing in the next @TeamService.ComingUpDays days.</div></div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var s in starters)
+                    {
+                        <li class="list-group-item bg-transparent">
+                            <i class="fa-solid fa-door-open text-body-secondary me-2" aria-hidden="true"></i><a asp-controller="Onboarding" asp-action="Details" asp-route-id="@s.OnboardingId" class="fw-semibold text-decoration-none">@s.Name</a> starts @(s.StartDate < today ? "(start date passed)" : In(s.StartDate))
+                            <div class="small text-body-secondary">@s.JobTitle · @Day(s.StartDate) · @s.Stage</div>
+                        </li>
+                    }
+                    @foreach (var c in Model.ComingUp)
+                    {
+                        <li class="list-group-item bg-transparent">
+                            <i class="fa-solid @(c.Kind == CelebrationKind.Birthday ? "fa-cake-candles" : "fa-award") text-body-secondary me-2" aria-hidden="true"></i><span class="fw-semibold">@c.Name</span>:
+                            @(c.Kind == CelebrationKind.Birthday ? "birthday" : $"{c.Years} year{(c.Years == 1 ? "" : "s")} at GREL") @In(c.Date)
+                            <div class="small text-body-secondary">@c.Date.ToString("ddd d MMM", gb)</div>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (later > 0)
+            {
+                <p class="small text-body-secondary mt-2 mb-0">@later more new starter@(later == 1 ? "" : "s") later on.</p>
+            }
+        </section>
+    </div>
+</div>
+
+<div class="card glass">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Position</th><th class="d-none d-md-table-cell">Department</th><th class="d-none d-lg-table-cell">Site</th><th class="d-none d-xl-table-cell">Line manager</th><th class="d-none d-md-table-cell">Joined</th><th>Status</th></tr></thead>
+            <tbody>
+                @if (Model.Members.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-body-secondary py-4">Nobody reports to you directly.</td></tr>
+                }
+                @foreach (var m in Model.Members)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <partial name="~/Views/Employees/_EmployeeAvatar.cshtml" model='(m.EmployeeId, m.Name, m.HasPhoto, "sm")' />
+                                <div>
+                                    @if (m.CanOpen)
+                                    {
+                                        <a asp-controller="Employees" asp-action="Details" asp-route-id="@m.EmployeeId" class="fw-semibold text-decoration-none">@m.Name</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-semibold">@m.Name</span>
+                                    }
+                                    <div class="small text-body-secondary">@m.EmployeeNumber@(m.IsDirect && Model.Scope == TeamService.Department ? " · reports to you" : "")</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>@m.PositionTitle</td>
+                        <td class="d-none d-md-table-cell">@m.Department</td>
+                        <td class="d-none d-lg-table-cell">@m.Site</td>
+                        <td class="d-none d-xl-table-cell">@(m.LineManager ?? "—")</td>
+                        <td class="d-none d-md-table-cell small text-nowrap">@m.HireDate.ToString("dd MMM yyyy", gb)</td>
+                        <td>
+                            <partial name="~/Views/Employees/_EmployeeStatusBadge.cshtml" model="m.Status" />
+                            @if (m.ProbationEndDate is { } pe)
+                            {
+                                <div class="small text-body-secondary">probation until @pe.ToString("d MMM yyyy", gb)</div>
+                            }
+                            @if (m.ContractEndDate is { } ce && ce >= today && ce <= today.AddDays(TeamService.ContractWindowDays))
+                            {
+                                <div class="small text-warning-emphasis">contract ends @ce.ToString("d MMM yyyy", gb)</div>
+                            }
+                            @if (m.ProfileIncomplete && m.CanOpen)
+                            {
+                                <div class="small text-body-secondary">profile incomplete</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

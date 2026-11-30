@@ -43,7 +43,8 @@
     var candidateLinks = new[] { canApplications, isStaff }.Count(x => x);
     var hiringLinks = showHiring ? 1 : 0;
     var onboardingLinks = new[] { showOnboarding, canApplications }.Count(x => x);
-    var employeeLinks = new[] { canEmployees, canPersonnelFiles }.Count(x => x);
+    var hasTeam = counts.TeamSize > 0; // 30 Nov 2026 (docs/42): My team, for anyone who manages people
+    var employeeLinks = new[] { hasTeam, canEmployees, canPersonnelFiles }.Count(x => x);
     var otherLinks = adminLinks.Count > 0 ? 1 : 0; // Administration (with Reports since 11 Nov 2026)
     var flat = !isStaff || recruitmentLinks + candidateLinks + hiringLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
 
@@ -222,6 +223,12 @@
         @if (employeeLinks > 0)
         {
             @GroupStart(flat, "employees", "Employees", current, 0)
+            if (hasTeam)
+            {
+                <a class="nav-link @Active("Team")" asp-controller="Team" asp-action="Index">
+                    <i class="fa-solid fa-people-group"></i> My team
+                </a>
+            }
             if (canEmployees)
             {
                 <a class="nav-link @Active("Employees")" asp-controller="Employees" asp-action="Index">

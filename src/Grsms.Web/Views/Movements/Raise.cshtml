@@ -1,0 +1,156 @@
+@* Phase 31 (docs/43): raise a movement for an employee. First the type (a link per type, no script needed), then only the
+   fields that type may change, filled in with the current job. No salary. MovementService checks everything again. *@
+@model MovementForm
+@{
+    var emp = (MovementRaiseContext)ViewBag.Employee;
+    ViewData["Title"] = $"Raise a movement: {emp.Name}";
+    var may = Model.Type is { } t ? MovementWorkflow.Changes(t) : MovementFields.None;
+    bool Show(MovementFields f) => may.HasFlag(f);
+    var hints = new Dictionary<MovementType, string>
+    {
+        [MovementType.Promotion] = "A higher position or grade.",
+        [MovementType.Transfer] = "Another department or site.",
+        [MovementType.ActingAppointment] = "Acting in another position for a set time; the job goes back on the day after it ends.",
+        [MovementType.ContractRenewal] = "A new contract end date, or a permanent appointment.",
+        [MovementType.Demotion] = "A lower position or grade."
+    };
+}
+
+<div class="page-header">
+    <div>
+        <h1>Raise a movement</h1>
+        <p>@emp.Name · staff number @emp.EmployeeNumber</p>
+    </div>
+    <a asp-controller="Employees" asp-action="Details" asp-route-id="@emp.EmployeeId" class="btn btn-outline-secondary">Cancel</a>
+</div>
+
+<div class="card glass mb-3">
+    <div class="card-body p-4">
+        <h2 class="h6 text-uppercase text-body-secondary mb-3">Current job</h2>
+        <dl class="details-grid small mb-0">
+            <dt>Position</dt><dd class="fw-semibold">@emp.PositionTitle</dd>
+            <dt>Department · site</dt><dd>@emp.DepartmentName · @emp.SiteName</dd>
+            <dt>Grade</dt><dd>@(emp.GradeName ?? "No grade")</dd>
+            <dt>Line manager</dt><dd>@(emp.LineManager ?? "The Head of Department")</dd>
+            <dt>Contract</dt><dd>@emp.EmploymentType.DisplayName()@(emp.ContractEndDate is { } end ? $", until {end:d MMM yyyy}" : "")</dd>
+            <dt>Since</dt><dd>@emp.CurrentSince.ToString("d MMM yyyy")</dd>
+        </dl>
+    </div>
+</div>
+
+@if (emp.OpenMovementId is { } openId)
+{
+    <div class="alert alert-warning">
+        <a asp-action="Details" asp-route-id="@openId" class="alert-link">@emp.OpenMovementNumber</a> is still open for this employee.
+        A new movement can be raised once it is finished, rejected or cancelled.
+    </div>
+}
+else if (Model.Type is null)
+{
+    <h2 class="h6 text-uppercase text-body-secondary mb-2">What kind of movement?</h2>
+    <div class="row g-3">
+        @foreach (var type in Enum.GetValues<MovementType>())
+        {
+            <div class="col-sm-6 col-xl-4">
+                <a asp-action="Raise" asp-route-employeeId="@emp.EmployeeId" asp-route-type="@type" class="card glass h-100 text-decoration-none">
+                    <div class="card-body p-3">
+                        <div class="fw-semibold">@type.DisplayName()</div>
+                        <div class="small text-body-secondary">@hints[type]</div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+}
+else
+{
+    var type = Model.Type.Value;
+    <div class="card glass">
+        <div class="card-body p-4">
+            <h2 class="h6 text-uppercase text-body-secondary mb-1">@type.DisplayName()</h2>
+            <p class="small text-body-secondary">@hints[type] <a asp-action="Raise" asp-route-employeeId="@emp.EmployeeId">Choose another type</a></p>
+            <form asp-action="Raise" asp-route-employeeId="@emp.EmployeeId" method="post" novalidate>
+                <input type="hidden" asp-for="Type" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+                <div class="row g-3">
+                    @if (Show(MovementFields.Position))
+                    {
+                        <div class="col-md-8">
+                            <label asp-for="ToPositionTitle" class="form-label">@(type == MovementType.ActingAppointment ? "Acting as" : "New position")</label>
+                            <input asp-for="ToPositionTitle" class="form-control" maxlength="150" />
+                        </div>
+                    }
+                    @if (Show(MovementFields.Department))
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="ToDepartmentId" class="form-label"></label>
+                            <select asp-for="ToDepartmentId" asp-items="ViewBag.DepartmentList" class="form-select"></select>
+                        </div>
+                    }
+                    @if (Show(MovementFields.Site))
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="ToSiteId" class="form-label"></label>
+                            <select asp-for="ToSiteId" asp-items="ViewBag.SiteList" class="form-select"></select>
+                        </div>
+                    }
+                    @if (Show(MovementFields.Grade))
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="ToGradeId" class="form-label"></label>
+                            <select asp-for="ToGradeId" asp-items="ViewBag.GradeList" class="form-select"><option value="">No grade</option></select>
+                        </div>
+                    }
+                    @if (Show(MovementFields.LineManager))
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="ToReportsToUserId" class="form-label"></label>
+                            <select asp-for="ToReportsToUserId" asp-items="ViewBag.StaffList" class="form-select"><option value="">The Head of Department</option></select>
+                        </div>
+                    }
+                    @if (Show(MovementFields.EmploymentType))
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="ToEmploymentType" class="form-label"></label>
+                            <select asp-for="ToEmploymentType" asp-items="Html.GetEnumSelectList<EmploymentType>()" class="form-select"></select>
+                            <div class="form-text">Choose Permanent to make the appointment permanent (no end date).</div>
+                        </div>
+                    }
+                    @if (Show(MovementFields.ContractEnd))
+                    {
+                        <div class="col-md-6">
+                            <label for="ToContractEndDate" class="form-label">New contract end date</label>
+                            <input id="ToContractEndDate" name="ToContractEndDate" type="date" class="form-control" value="@Model.ToContractEndDate?.ToString("yyyy-MM-dd")" />
+                        </div>
+                    }
+                    <div class="col-md-4">
+                        <label for="EffectiveDate" class="form-label">With effect from</label>
+                        <input id="EffectiveDate" name="EffectiveDate" type="date" class="form-control" value="@Model.EffectiveDate?.ToString("yyyy-MM-dd")"
+                               min="@emp.CurrentSince.ToString("yyyy-MM-dd")" required />
+                        <div class="form-text">The job details change on this day, once the Managing Director has approved (at once if the day has passed).</div>
+                    </div>
+                    @if (type == MovementType.ActingAppointment)
+                    {
+                        <div class="col-md-4">
+                            <label for="EndDate" class="form-label">Acting until</label>
+                            <input id="EndDate" name="EndDate" type="date" class="form-control" value="@Model.EndDate?.ToString("yyyy-MM-dd")" required />
+                            <div class="form-text">At most @MovementService.MaxActingMonths months. HR and the Head of Department are reminded @MovementWorkflow.ActingEndReminderDays days before.</div>
+                        </div>
+                    }
+                    <div class="col-12">
+                        <label asp-for="Reason" class="form-label"></label>
+                        <textarea asp-for="Reason" class="form-control" rows="3" maxlength="1000" required></textarea>
+                        <div class="form-text">For the approvers and the job history, e.g. "Promoted after the 2026 performance review".</div>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="LetterNote" class="form-label">Extra paragraph for the letter <span class="text-body-secondary">(optional)</span></label>
+                        <textarea asp-for="LetterNote" class="form-control" rows="2" maxlength="2000"></textarea>
+                        <div class="form-text">Printed in the letter to the employee, e.g. handover arrangements.</div>
+                    </div>
+                </div>
+                <p class="small text-body-secondary mt-3 mb-2">Approval: the Head of Department (unless you are the Head), then the HR Manager, then the Managing Director.</p>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane me-1"></i>Send for approval</button>
+            </form>
+        </div>
+    </div>
+}

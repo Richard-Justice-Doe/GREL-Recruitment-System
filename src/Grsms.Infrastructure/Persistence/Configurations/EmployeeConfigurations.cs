@@ -72,3 +72,64 @@ internal class GradeConfiguration : IEntityTypeConfiguration<Grade>
         b.Property(g => g.MaxMonthlySalary).HasPrecision(18, 2);
     }
 }
+
+/// <summary>Phase 31 (docs/43): table "EmployeeMovements": promotions, transfers, acting appointments, renewals, demotions. No salary.</summary>
+internal class EmployeeMovementConfiguration : IEntityTypeConfiguration<EmployeeMovement>
+{
+    public void Configure(EntityTypeBuilder<EmployeeMovement> b)
+    {
+        b.ToTable("EmployeeMovements");
+        b.ConfigureBase();
+        b.Property(m => m.Number).HasMaxLength(40).IsRequired();
+        b.HasIndex(m => m.Number).IsUnique();
+        b.Property(m => m.EmployeeUserId).HasMaxLength(255).IsRequired();
+        b.Property(m => m.EmployeeName).HasMaxLength(200).IsRequired();
+        b.Property(m => m.EmployeeNumber).HasMaxLength(30).IsRequired();
+        b.Property(m => m.Type).HasConversion<string>().HasMaxLength(30);
+        b.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(m => m.FromPositionTitle).HasMaxLength(150).IsRequired();
+        b.Property(m => m.ToPositionTitle).HasMaxLength(150).IsRequired();
+        b.Property(m => m.FromReportsToUserId).HasMaxLength(255);
+        b.Property(m => m.ToReportsToUserId).HasMaxLength(255);
+        b.Property(m => m.FromEmploymentType).HasConversion<string>().HasMaxLength(30);
+        b.Property(m => m.ToEmploymentType).HasConversion<string>().HasMaxLength(30);
+        b.Property(m => m.Reason).HasMaxLength(1000).IsRequired();
+        b.Property(m => m.LetterNote).HasMaxLength(2000);
+        b.Property(m => m.RaisedByUserId).HasMaxLength(255).IsRequired();
+        b.Property(m => m.HodUserId).HasMaxLength(255);
+        b.Property(m => m.Version).IsConcurrencyToken();
+
+        b.HasOne<Employee>().WithMany().HasForeignKey(m => m.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.EmployeeUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.RaisedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.HodUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Department>().WithMany().HasForeignKey(m => m.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Department>().WithMany().HasForeignKey(m => m.ToDepartmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Site>().WithMany().HasForeignKey(m => m.ToSiteId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Grade>().WithMany().HasForeignKey(m => m.ToGradeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PersonnelFileDocument>().WithMany().HasForeignKey(m => m.PersonnelFileDocumentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(m => new { m.EmployeeId, m.Status });
+        b.HasIndex(m => new { m.Status, m.EffectiveDate });
+        b.HasIndex(m => new { m.DepartmentId, m.Status });
+
+        b.HasMany(m => m.Actions).WithOne().HasForeignKey(a => a.EmployeeMovementId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Phase 31: table "EmployeeMovementActions": each movement's history (never edited).</summary>
+internal class EmployeeMovementActionConfiguration : IEntityTypeConfiguration<EmployeeMovementAction>
+{
+    public void Configure(EntityTypeBuilder<EmployeeMovementAction> b)
+    {
+        b.ToTable("EmployeeMovementActions");
+        b.ConfigureBase();
+        b.Property(a => a.Action).HasConversion<string>().HasMaxLength(30);
+        b.Property(a => a.FromStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(a => a.ToStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(a => a.ActorUserId).HasMaxLength(255);
+        b.Property(a => a.ActorName).HasMaxLength(200).IsRequired();
+        b.Property(a => a.Comments).HasColumnType("text");
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(a => new { a.EmployeeMovementId, a.ActionAt });
+    }
+}

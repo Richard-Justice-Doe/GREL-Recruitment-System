@@ -83,9 +83,9 @@ public class UserAdminService(UserManager<ApplicationUser> userManager, Applicat
         var q = db.Users.AsNoTracking().Where(u => u.IsCandidate == search.Candidates);
         if (!string.IsNullOrWhiteSpace(search.Search))
         {
-            var like = "%" + search.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            q = q.Where(u => EF.Functions.Like(u.FullName, like, "\\") || EF.Functions.Like(u.Email!, like, "\\") ||
-                             EF.Functions.Like(u.StaffNumber!, like, "\\"));
+            var like = "%" + search.Search.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%"; // "!" escapes: see EmployeeRepository
+            q = q.Where(u => EF.Functions.Like(u.FullName, like, "!") || EF.Functions.Like(u.Email!, like, "!") ||
+                             EF.Functions.Like(u.StaffNumber!, like, "!"));
         }
         q = search.Sort == "recent" ? q.OrderByDescending(u => u.LastSignInAt).ThenBy(u => u.FullName) : q.OrderBy(u => u.FullName).ThenBy(u => u.Email);
 

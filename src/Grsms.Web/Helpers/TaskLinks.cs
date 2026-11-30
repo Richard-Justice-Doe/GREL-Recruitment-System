@@ -20,6 +20,7 @@ public static class TaskLinks
             or DashboardTaskTarget.OnboardingInduction => url.Action("Details", "Onboarding", new { id = t.Id }),
         DashboardTaskTarget.ProbationStep or DashboardTaskTarget.ProbationDecision => url.Action("Details", "Probation", new { id = t.Id }),
         DashboardTaskTarget.Advert => url.Action("Details", "Adverts", new { id = t.Id }),
+        DashboardTaskTarget.Movement => url.Action("Details", "Movements", new { id = t.Id }),
         _ => url.Action("Create", "Vacancies", new { requestId = t.Id })
     };
 
@@ -42,6 +43,7 @@ public static class TaskLinks
         DashboardTaskTarget.ProbationStep => ("tone-probation", "Probation", "Open the probation"),
         DashboardTaskTarget.ProbationDecision => ("tone-probation", "Probation decision", "Decide"),
         DashboardTaskTarget.Advert => ("tone-hire", "Job advert", "Open advert"),
+        DashboardTaskTarget.Movement => ("tone-probation", "Movement", "Approve or reject"),
         _ => ("tone-onboard", "Onboarding", "Open checklist")
     };
 }

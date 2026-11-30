@@ -95,6 +95,19 @@ public static class Permissions
     /// <summary>Keep GREL's list of job grades.</summary>
     public const string ManageGrades = "grades.manage";
 
+    // ---------------------------------------------------------------- Phase 31 (30 Nov 2026): movements
+    /// <summary>See every movement in the departments one may see (a Head of Department sees their own without it).</summary>
+    public const string ViewMovements = "movements.view";
+
+    /// <summary>Raise a promotion, transfer, acting appointment, contract renewal or demotion (an HOD for their own departments).</summary>
+    public const string RaiseMovements = "movements.raise";
+
+    /// <summary>Decide the HR Manager stage of a movement.</summary>
+    public const string ApproveMovementsHr = "movements.approve.hr";
+
+    /// <summary>Decide the Managing Director stage of a movement (the last approval).</summary>
+    public const string ApproveMovementsMd = "movements.approve.md";
+
     // ---------------------------------------------------------------- docs/36 AI-7
     /// <summary>Upload, edit and archive the policies and procedures in the knowledge base.</summary>
     public const string ManageKnowledge = "knowledge.manage";
@@ -175,6 +188,12 @@ public static class Permissions
         new(ManageEmployees, "Employees", "Manage employees",
             "Register existing staff (one by one or by CSV import) and update employees' job details: position, grade, reporting line, contract, place of work."),
         new(ManageGrades, "Employees", "Maintain grades", "Add and edit GREL's job grades."),
+        new(ViewMovements, "Movements", "Open movements",
+            "See the promotions, transfers, acting appointments, contract renewals and demotions (a Head of Department sees their own departments without it)."),
+        new(RaiseMovements, "Movements", "Raise movements",
+            "Start a promotion, transfer, acting appointment, contract renewal or demotion for an employee (a Head of Department only in their own departments)."),
+        new(ApproveMovementsHr, "Movements", "Approve movements (HR Manager)", "Approve or reject a movement at the HR Manager stage."),
+        new(ApproveMovementsMd, "Movements", "Approve movements (Managing Director)", "Give the final approval of a movement, or reject it."),
         new(ManageKnowledge, "Administration", "Maintain the knowledge base",
             "Upload, update and archive GREL's policies and procedures (handbook, conditions of service, SOPs), which staff can search and the AI answers from."),
         new(ViewExecutiveDashboard, "Reports", "Open the executive dashboard",
@@ -209,25 +228,27 @@ public static class Permissions
         [Roles.HrAdministrator] =
         [
             ManageUsers, ManageMasterData, ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts,
-            ViewApplications, ViewReports, SeeAllDepartments, ViewEmployees, ManageEmployees, ManageGrades, ManageKnowledge
+            ViewApplications, ViewReports, SeeAllDepartments, ViewEmployees, ManageEmployees, ManageGrades, ManageKnowledge, ViewMovements, RaiseMovements
         ],
         [Roles.HrManager] =
         [
             ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports,
             ViewSurveyResults, SeeAllDepartments, ViewPersonnelFiles, ViewOnboarding, CompleteOnboarding, ViewProbation, DecideProbation,
-            ReviewAdvertsHr, ReturnAdverts, ViewEmployees, ManageEmployees, ManageGrades, ViewExecutiveDashboard, ManageKnowledge
+            ReviewAdvertsHr, ReturnAdverts, ViewEmployees, ManageEmployees, ManageGrades, ViewExecutiveDashboard, ManageKnowledge,
+            ViewMovements, RaiseMovements, ApproveMovementsHr
         ],
         // 11 Nov 2026 (docs/29 change 2); since 17 Nov 2026 adverts need no IT approval: records postings and takes adverts offline.
         [Roles.ItManager] = [ViewAdverts, SeeAllDepartments, ReviewAdvertsIt, PublishAdverts, ReturnAdverts, UnpublishAdverts],
         [Roles.ManagingDirector] =
-            [ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewSurveyResults, SeeAllDepartments, ViewEmployees, ViewExecutiveDashboard],
+            [ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewSurveyResults, SeeAllDepartments, ViewEmployees, ViewExecutiveDashboard,
+             ViewMovements, ApproveMovementsMd],
         [Roles.RecruitmentOfficer] =
         [
             ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewSurveyResults, SeeAllDepartments, ViewPersonnelFiles,
             ViewOnboarding, ManageOnboarding, VerifyOnboardingDocuments, CompleteOnboarding, ViewProbation, ViewEmployees
         ],
         [Roles.HeadOfDepartment] =
-            [ViewRecruitmentRequests, RaiseRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewEmployees],
+            [ViewRecruitmentRequests, RaiseRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewEmployees, RaiseMovements],
         [Roles.PanelMember] = [],
         // QF-81-11 (November 2026): department staff fill in recruitment requests for their own department; the HOD reviews them.
         [Roles.Employee] = [ViewRecruitmentRequests, RaiseRecruitmentRequests],

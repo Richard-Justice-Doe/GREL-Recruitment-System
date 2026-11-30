@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<Celebrations.CelebrationService>(); // 17 Nov 2026
         services.AddScoped<Employees.GradeService>();
         services.AddScoped<Employees.ContractAlertService>(); // docs/34: contract expiry alerts (daily job)
+        services.AddScoped<Employees.MovementService>(); // Phase 31 (docs/43): promotions, transfers, acting, renewals, demotions
 
         // Phase 10: reminders and surveys (notifications themselves are stored by Infrastructure)
         services.AddScoped<Notifications.ReminderService>();

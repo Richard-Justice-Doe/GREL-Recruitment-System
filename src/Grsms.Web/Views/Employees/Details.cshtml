@@ -6,6 +6,7 @@
 @using System.Text.Json
 @inject IAuthorizationService Auth
 @inject CelebrationService Celebrations
+@inject MovementService Movements
 @model Grsms.Web.Models.EmployeeProfileViewModel
 @{
     var e = Model.Employee;
@@ -27,6 +28,8 @@
     };
     var firstFix = c.Missing.Select(m => FixUrl(m.Fix)).FirstOrDefault(u => u is not null);
     var celebrate = await Celebrations.ForProfileAsync(e.Id, today); // 17 Nov 2026: birthday and work anniversary
+    var movementList = await Movements.ForEmployeeAsync(e.Id); // Phase 31 (docs/43)
+    var canRaiseMovement = await Movements.CanRaiseForAsync(e.Id);
     string Mask(string? acc) => string.IsNullOrWhiteSpace(acc) ? "—" : acc.Length <= 4 ? acc : new string('•', acc.Length - 4) + acc[^4..];
 }
 
@@ -262,6 +265,40 @@
                     </div>
                 </div></div>
             </div>
+            @* Phase 31 (docs/43): movements (what MovementService lets this person see) and, for those who may, raising one. *@
+            @if (movementList.Count > 0 || canRaiseMovement)
+            {
+                <div class="col-12">
+                    <div class="card glass"><div class="card-body p-4" id="movements">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="h6 text-uppercase text-body-secondary mb-0">Movements</h2>
+                            @if (canRaiseMovement)
+                            {
+                                <a asp-controller="Movements" asp-action="Raise" asp-route-employeeId="@e.Id" class="btn btn-sm btn-outline-primary">
+                                    <i class="fa-solid fa-arrow-right-arrow-left me-1"></i>Raise a movement
+                                </a>
+                            }
+                        </div>
+                        @if (movementList.Count == 0)
+                        {
+                            <p class="small text-body-secondary mb-0">No promotions, transfers, acting appointments, renewals or demotions yet.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled small mb-0">
+                                @foreach (var mv in movementList)
+                                {
+                                    <li class="mb-2">
+                                        <a asp-controller="Movements" asp-action="Details" asp-route-id="@mv.Id" class="fw-semibold">@mv.Number</a>
+                                        @mv.Type.DisplayName(): @mv.Summary · from @mv.EffectiveDate.ToString("d MMM yyyy")
+                                        <span class="text-body-secondary">(@mv.Status.DisplayName())</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div></div>
+                </div>
+            }
         </div>
     </div>
 

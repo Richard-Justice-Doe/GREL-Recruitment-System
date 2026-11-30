@@ -74,6 +74,20 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
 
             try
             {
+                // Phase 31 (docs/43): approved movements take effect on their date; acting appointments end; reminders before they do.
+                using var scope = scopes.CreateScope();
+                var moved = await scope.ServiceProvider.GetRequiredService<Application.Employees.MovementService>().RunDailyAsync(today, stoppingToken);
+                if (moved.Effected + moved.Ended + moved.Reminders > 0)
+                    logger.LogInformation("Movements: {Effected} put into effect, {Ended} acting appointments ended, {Reminders} end reminders",
+                        moved.Effected, moved.Ended, moved.Reminders);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Movements failed; will retry in {Interval}", interval);
+            }
+
+            try
+            {
                 // 17 Nov 2026: the morning birthday and work-anniversary announcements (once a day, from HR's chosen hour).
                 using var scope = scopes.CreateScope();
                 var told = await scope.ServiceProvider.GetRequiredService<Application.Celebrations.CelebrationService>().RunMorningAsync(today, stoppingToken);

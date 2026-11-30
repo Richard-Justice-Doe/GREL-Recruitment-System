@@ -86,6 +86,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Domain.Employees.Employee> Employees => Set<Domain.Employees.Employee>();
     public DbSet<Domain.Employees.EmployeeAssignment> EmployeeAssignments => Set<Domain.Employees.EmployeeAssignment>();
     public DbSet<Domain.Employees.Grade> Grades => Set<Domain.Employees.Grade>();
+    public DbSet<Domain.Employees.EmployeeMovement> EmployeeMovements => Set<Domain.Employees.EmployeeMovement>(); // Phase 31 (docs/43)
+    public DbSet<Domain.Employees.EmployeeMovementAction> EmployeeMovementActions => Set<Domain.Employees.EmployeeMovementAction>();
 
     // docs/34: opt-in job alerts
     public DbSet<Domain.Applications.JobAlertSubscription> JobAlertSubscriptions => Set<Domain.Applications.JobAlertSubscription>();

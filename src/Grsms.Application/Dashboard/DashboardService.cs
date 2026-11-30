@@ -32,6 +32,7 @@ public class DashboardService(
     Applications.AtsService ats,
     Probation.ProbationService probation,
     Adverts.AdvertService advertService,
+    Employees.MovementService movementService,
     AccessScope scope,
     IRepository<Domain.Hiring.Offer> offers)
 {
@@ -257,6 +258,12 @@ public class DashboardService(
             w.IsDecision ? DashboardTaskTarget.ProbationDecision : DashboardTaskTarget.ProbationStep, w.ProbationId, w.EmployeeName, w.Number,
             w.Due is { } due ? $"{w.Step}, due {due:dd MMM}" : w.Step, "Recruitment",
             w.IsDecision ? Domain.Probation.ProbationStatus.AwaitingHrDecision : Domain.Probation.ProbationStatus.InProgress, w.Since)));
+
+        // Phase 31 (docs/43): movements waiting for my approval.
+        var movementWork = await movementService.MyWorkAsync(ct);
+        taskTotal += movementWork.Count;
+        tasks.AddRange(movementWork.Take(taskLimit).Select(w => new DashboardTaskDto(DashboardTaskTarget.Movement, w.Id, w.EmployeeName, w.Number,
+            $"{EnumText.Label(w.Type)} to approve", "Employees", w.Status, w.Since)));
 
 
         // ------------------------------------------------------------ Job adverts (11 Nov 2026, docs/29 change 2): HR review, IT approval, corrections

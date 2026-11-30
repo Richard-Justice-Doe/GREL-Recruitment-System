@@ -17,6 +17,7 @@
 @inject IAuthorizationService Auth
 @inject NavCounts Nav
 @inject MyNextStepService NextSteps
+@inject Grsms.Application.Employees.MovementService Movements
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
@@ -28,6 +29,7 @@
     var canApplications = (await Auth.AuthorizeAsync(User, Policies.Applications)).Succeeded;
     var canPersonnelFiles = (await Auth.AuthorizeAsync(User, Policies.PersonnelFiles)).Succeeded;
     var canEmployees = (await Auth.AuthorizeAsync(User, Policies.Employees)).Succeeded; // Phase 28
+    var canMovements = Movements.MayUse; // Phase 31 (docs/43): promotions, transfers, acting, renewals, demotions
     var canExecutive = (await Auth.AuthorizeAsync(User, Policies.ExecutiveDashboard)).Succeeded; // docs/36 AI-3
     var adminLinks = await Grsms.Web.Controllers.AdministrationController.VisibleAsync(Auth, User);
     var isStaff = (await Auth.AuthorizeAsync(User, Policies.Staff)).Succeeded;
@@ -43,7 +45,7 @@
     var candidateLinks = new[] { canApplications, isStaff, showHiring }.Count(x => x);
     var onboardingLinks = new[] { showOnboarding, canApplications }.Count(x => x);
     var hasTeam = counts.TeamSize > 0; // 30 Nov 2026 (docs/42): My team, for anyone who manages people
-    var employeeLinks = new[] { hasTeam, canEmployees, canPersonnelFiles }.Count(x => x);
+    var employeeLinks = new[] { hasTeam, canEmployees, canMovements, canPersonnelFiles }.Count(x => x);
     var otherLinks = adminLinks.Count > 0 ? 1 : 0; // Administration (with Reports since 11 Nov 2026)
     var flat = !isStaff || recruitmentLinks + candidateLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
 
@@ -238,6 +240,12 @@
             {
                 <a class="nav-link @Active("Employees")" asp-controller="Employees" asp-action="Index">
                     <i class="fa-solid fa-id-card-clip"></i> Employees
+                </a>
+            }
+            if (canMovements)
+            {
+                <a class="nav-link @Active("Movements")" asp-controller="Movements" asp-action="Index">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i> Movements
                 </a>
             }
             if (canPersonnelFiles)

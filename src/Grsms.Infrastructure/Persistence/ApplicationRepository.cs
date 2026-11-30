@@ -106,9 +106,9 @@ public class ApplicationRepository(ApplicationDbContext context) : Repository<Jo
         if (filter.MinYears is { } years) q = q.Where(a => a.YearsExperience >= years);
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var like = "%" + filter.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            q = q.Where(a => EF.Functions.Like(a.FullName, like, "\\") || EF.Functions.Like(a.Skills!, like, "\\") || EF.Functions.Like(a.FieldOfStudy!, like, "\\")
-                             || EF.Functions.Like(a.CurrentPosition!, like, "\\") || EF.Functions.Like(a.Certifications!, like, "\\"));
+            var like = "%" + filter.Search.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%"; // "!" escapes: see EmployeeRepository
+            q = q.Where(a => EF.Functions.Like(a.FullName, like, "!") || EF.Functions.Like(a.Skills!, like, "!") || EF.Functions.Like(a.FieldOfStudy!, like, "!")
+                             || EF.Functions.Like(a.CurrentPosition!, like, "!") || EF.Functions.Like(a.Certifications!, like, "!"));
         }
         return await q.OrderByDescending(a => a.SubmittedAt).Take(max)
             .Select(a => new TalentApplicationRow(a.Id, a.ApplicantUserId, a.FullName, a.Email, a.Phone, a.HighestEducation, a.FieldOfStudy, a.YearsExperience,

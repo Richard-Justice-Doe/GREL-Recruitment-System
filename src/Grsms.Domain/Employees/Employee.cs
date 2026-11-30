@@ -31,7 +31,10 @@ public enum AssignmentSource
     [Display(Name = "Registered")] Registration,
 
     /// <summary>HR updated the job details (grade, reporting line, contract, position, place of work).</summary>
-    [Display(Name = "Job details updated")] Update
+    [Display(Name = "Job details updated")] Update,
+
+    /// <summary>Phase 31: an approved movement (promotion, transfer, acting, renewal, demotion) took effect; SourceId = the movement.</summary>
+    [Display(Name = "Movement")] Movement
 }
 
 /// <summary>

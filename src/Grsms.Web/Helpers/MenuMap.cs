@@ -28,6 +28,7 @@ public static class MenuMap
         "Onboarding" => new("Onboarding", "Onboarding", controller),
         "Employees" => new("Employees", "Employees", controller),
         "Team" => new("Employees", "My team", controller), // 30 Nov 2026 (docs/42)
+        "Movements" => new("Employees", "Movements", controller), // Phase 31 (docs/43)
         "Probation" => new("Onboarding", "Probation", controller),
         "PersonnelFiles" => new("Employees", "Personnel files", controller),
         "Knowledge" => new("Help", "Policies & procedures", controller), // docs/36 AI-7

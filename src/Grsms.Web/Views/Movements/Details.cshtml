@@ -1,0 +1,173 @@
+@* Phase 31 (docs/43): one movement: what changes, the approval stages, the decision form for the current approver, cancel,
+   the letter and the history. What each person may do comes from MovementService. *@
+@model MovementDetailsDto
+@{
+    ViewData["Title"] = $"{Model.Type.DisplayName()}: {Model.EmployeeName}";
+    string StatusCss(MovementStatus s) => s switch
+    {
+        MovementStatus.Effected or MovementStatus.Approved => "badge-soft-success",
+        MovementStatus.Rejected => "badge-soft-danger",
+        MovementStatus.Cancelled or MovementStatus.Ended => "badge-soft-secondary",
+        _ => "badge-soft-warning"
+    };
+    string StageName(MovementStatus s) => s switch
+    {
+        MovementStatus.HodApproval => "Head of Department",
+        MovementStatus.HrApproval => "HR Manager",
+        _ => "Managing Director"
+    };
+    var stageIndex = Model.Stages.ToList().IndexOf(Model.Status);
+    var approved = Model.Status is MovementStatus.Approved or MovementStatus.Effected or MovementStatus.Ended;
+}
+<div class="page-header">
+    <div>
+        <h1>@Model.Type.DisplayName(): @Model.EmployeeName <span class="badge rounded-pill @StatusCss(Model.Status)">@Model.Status.DisplayName()</span></h1>
+        <p>@Model.Number · @Model.EmployeeNumber · @Model.DepartmentName</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (!Model.IsOwn)
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-back"><i class="fa-solid fa-arrow-left me-1"></i>All movements</a>
+        }
+        @if (Model.HasLetter)
+        {
+            <a asp-action="Letter" asp-route-id="@Model.Id" class="btn btn-outline-success"><i class="fa-solid fa-file-signature me-1"></i>Letter</a>
+        }
+        @if (Model.CanOpenEmployee)
+        {
+            <a asp-controller="Employees" asp-action="Details" asp-route-id="@Model.EmployeeId" class="btn btn-outline-secondary">The employee</a>
+        }
+    </div>
+</div>
+
+@if (!Model.IsOwn)
+{
+    (bool Mine, string Title, string? Detail, string? Anchor) nextStep =
+        Model.CanDecide ? (true, "approve or reject", $"You decide the {StageName(Model.Status)} stage.", "your-decision")
+        : MovementWorkflow.IsInApproval(Model.Status) ? (false, $"Waiting for the {StageName(Model.Status)}", null, null)
+        : Model.Status == MovementStatus.Approved ? (false, $"Approved: takes effect on {Model.EffectiveDate:d MMM yyyy}", null, null)
+        : Model.Status == MovementStatus.Effected && Model.Type == MovementType.ActingAppointment ? (false, $"Acting until {Model.EndDate:d MMM yyyy}", null, null)
+        : (false, Model.Status.DisplayName(), null, null);
+    <partial name="_NextStepBanner" model="nextStep" />
+}
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">What changes</h2>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-3">
+                        <thead><tr><th></th><th>Now</th><th>After</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model.Changes)
+                            {
+                                <tr><th class="fw-normal text-body-secondary">@c.Field</th><td>@c.From</td><td class="fw-semibold">@c.To</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <dl class="details-grid small mb-0">
+                    <dt>With effect from</dt><dd>@Model.EffectiveDate.ToString("d MMM yyyy")@(Model.EndDate is { } end ? $" to {end:d MMM yyyy} (acting)" : "")</dd>
+                    <dt>Reason</dt><dd>@Model.Reason</dd>
+                    @if (Model.LetterNote is not null) { <dt>In the letter</dt><dd>@Model.LetterNote</dd> }
+                    <dt>Raised by</dt><dd>@Model.RaisedByName</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
+                <ul class="timeline">
+                    @foreach (var h in Model.History)
+                    {
+                        <li>
+                            <span class="tl-dot @(h.Action is MovementAction.Rejected ? "danger" : h.Action is MovementAction.Cancelled ? "warning" : "")"></span>
+                            <div><strong>@h.Action.DisplayName()</strong> by @h.ActorName</div>
+                            <div class="small text-body-secondary">@h.At.ToString("dd MMM yyyy HH:mm")@(h.FromStatus != h.ToStatus ? $" · {h.FromStatus.DisplayName()} → {h.ToStatus.DisplayName()}" : "")</div>
+                            @if (h.Comments is not null) { <div class="tl-comment small">@h.Comments</div> }
+                        </li>
+                    }
+                </ul>
+                @if (!Model.IsOwn) { <partial name="_AuditTrailLink" model="@(("EmployeeMovement", Model.Id))" /> }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        @if (!Model.IsOwn)
+        {
+            <div class="card glass mb-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-3">Approval</h2>
+                    <ol class="list-unstyled small mb-0">
+                        @for (var i = 0; i < Model.Stages.Count; i++)
+                        {
+                            var s = Model.Stages[i];
+                            var done = approved || (stageIndex >= 0 && i < stageIndex);
+                            var current = i == stageIndex;
+                            <li class="mb-2">
+                                <i class="fa-solid @(done ? "fa-circle-check text-success" : current ? "fa-circle-half-stroke text-warning" : "fa-circle text-body-tertiary") me-1"></i>
+                                @(i + 1). @StageName(s)@(s == MovementStatus.HodApproval && Model.HodName is not null ? $" ({Model.HodName})" : "")
+                                @if (current) { <span class="text-body-secondary">: waiting</span> }
+                            </li>
+                        }
+                    </ol>
+                    @if (Model.HodName is null && Model.Stages.Count == 2)
+                    {
+                        <p class="small text-body-secondary mt-2 mb-0">Raised by the Head of Department (or the department has none), so it started with the HR Manager.</p>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (Model.CanDecide)
+        {
+            <div class="card glass mb-3 border border-primary">
+                <div class="card-body p-4">
+                    <h2 id="your-decision" class="h6 text-uppercase text-body-secondary mb-3">Your decision</h2>
+                    <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="mb-3">
+                        <label class="form-label small" for="comments">Comments <span class="text-body-secondary">(optional)</span></label>
+                        <textarea id="comments" name="comments" class="form-control form-control-sm mb-2" rows="2" maxlength="2000"></textarea>
+                        <button type="submit" class="btn btn-sm btn-success" data-confirm="Approve this @Model.Type.DisplayName().ToLowerInvariant()?">
+                            <i class="fa-solid fa-check me-1"></i>Approve@(Model.Status == MovementStatus.MdApproval ? ": final approval and letter" : "")
+                        </button>
+                    </form>
+                    <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="reason">Reason for rejecting</label>
+                        <textarea id="reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Reject this movement? It cannot be reopened.">Reject</button>
+                    </form>
+                </div>
+            </div>
+        }
+        else if (Model.DecideBlockedReason is not null)
+        {
+            <div class="alert alert-info small">@Model.DecideBlockedReason</div>
+        }
+
+        @if (Model.IsOwn && Model.HasLetter)
+        {
+            <div class="alert alert-success small">Your @Model.Type.DisplayName().ToLowerInvariant() has been approved. <a asp-action="Letter" asp-route-id="@Model.Id" class="alert-link">Read and print your letter</a>.</div>
+        }
+
+        @if (Model.CanCancel)
+        {
+            <details class="card glass mb-3">
+                <summary class="card-body p-3 small">Cancel this movement</summary>
+                <div class="card-body pt-0 px-3 pb-3">
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="cancel-reason">Why</label>
+                        <textarea id="cancel-reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Cancel this movement?">Cancel the movement</button>
+                    </form>
+                </div>
+            </details>
+        }
+        @if (approved && !Model.LetterFiled && !Model.IsOwn)
+        {
+            <p class="small text-body-secondary">The employee has no personnel file, so the letter is kept on this movement only.</p>
+        }
+    </div>
+</div>

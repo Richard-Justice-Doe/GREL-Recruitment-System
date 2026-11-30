@@ -31,9 +31,10 @@ public class EmployeeRepository(ApplicationDbContext context) : Repository<Emplo
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             // LIKE is case-insensitive in MySQL (and in SQLite for the tests); % and _ typed by the user are taken literally.
-            var like = "%" + filter.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            rows = rows.Where(x => EF.Functions.Like(x.FullName, like, "\\") || EF.Functions.Like(x.e.EmployeeNumber, like, "\\") ||
-                                   EF.Functions.Like(x.e.PositionTitle, like, "\\"));
+            // The escape character is "!", not a backslash: MySQL reads ESCAPE '\' as an escaped quote (a syntax error).
+            var like = "%" + filter.Search.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
+            rows = rows.Where(x => EF.Functions.Like(x.FullName, like, "!") || EF.Functions.Like(x.e.EmployeeNumber, like, "!") ||
+                                   EF.Functions.Like(x.e.PositionTitle, like, "!"));
         }
 
         var pageSize = Math.Clamp(filter.PageSize, 10, 200);

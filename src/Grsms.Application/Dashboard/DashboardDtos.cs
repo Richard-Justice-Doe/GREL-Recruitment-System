@@ -59,7 +59,10 @@ public enum DashboardTaskTarget
     AtsConfirm, OnboardingLetter, OnboardingDocuments, OnboardingActivate, OnboardingInduction, ProbationStep, ProbationDecision,
 
     // 11 Nov 2026 (docs/29 change 2): a job advert to review, approve or correct.
-    Advert
+    Advert,
+
+    // Phase 31 (docs/43): a movement (promotion, transfer, ...) to approve.
+    Movement
 }
 
 /// <summary>One row of "My tasks". <see cref="Status"/> is the record's workflow status enum (shown with its display name).</summary>

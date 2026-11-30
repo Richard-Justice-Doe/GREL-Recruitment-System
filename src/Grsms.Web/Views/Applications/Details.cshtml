@@ -32,9 +32,9 @@
 @if (ViewBag.Process is null) { <partial name="_NextStepBanner" model="nextStep" /> } else { ViewData["NextStep"] = nextStep; }
 @if (ViewBag.Process is Grsms.Application.Process.ProcessGuideDto process) { <partial name="_ProcessGuide" model="process" /> } @* docs/37 CR5 *@
 
-<div class="row g-3">
+<div class="row g-3" data-section-tabs data-section-default="Application"> @* UI clean-up batch 3: topic tabs (js/section-tabs.js); the action cards on the right have no topic, so they always show *@
     <div class="col-xl-7">
-        <div class="card glass mb-3">
+        <div data-section="Application" class="card glass mb-3">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Applicant (as sent on @Model.SubmittedAt.ToString("dd MMM yyyy HH:mm"))</h2>
                 <dl class="details-grid">
@@ -72,7 +72,7 @@
 
         @if (Model.CoverLetter is not null)
         {
-            <div class="card glass mb-3">
+            <div data-section="Application" class="card glass mb-3">
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-3">Covering message</h2>
                     <div style="white-space: pre-wrap">@Model.CoverLetter</div>
@@ -80,7 +80,7 @@
             </div>
         }
 
-        <div class="card glass mb-3">
+        <div data-section="Documents" class="card glass mb-3">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Documents</h2>
                 <partial name="_DocumentList" model="(Model.Documents, download)" />
@@ -90,7 +90,7 @@
         @* ---- Phase 15: knockout answers and what the ATS read from the CV *@
         @if (Model.KnockoutAnswers.Count > 0)
         {
-            <div class="card glass mb-3">
+            <div data-section="Documents" class="card glass mb-3">
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-3">Knockout questions</h2>
                     <ul class="list-unstyled small mb-0">
@@ -110,7 +110,7 @@
         {
             @* docs/36 AI-5: advisory AI summary of the CV against the vacancy. *@
             if (ViewBag.AiSummary is Grsms.Web.Helpers.AiInsightCard aiCard) { <partial name="_AiInsightCard" model="aiCard" /> }
-            <div class="card glass mb-3">
+            <div data-section="Documents" class="card glass mb-3">
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-1">Read from the CV</h2>
                     <p class="small text-body-secondary">By @(cv.Reader == "ai" ? "the AI reader" : "GRSMS's own reader"). CVs have no fixed layout, so check anything important against the file itself.</p>
@@ -228,7 +228,7 @@
         @* ---- Phase 7: interviews and assessments *@
         @if (Model.Status is ApplicationStatus.Shortlisted or ApplicationStatus.Interview or ApplicationStatus.Offer or ApplicationStatus.Hired or ApplicationStatus.OfferDeclined)
         {
-            <div class="card glass mb-3">
+            <div data-section="Interviews" class="card glass mb-3">
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-3">Interviews and assessments</h2>
                     <div class="d-grid gap-2">
@@ -283,7 +283,7 @@
             <div class="alert alert-secondary small"><strong>Internal reason:</strong> @Model.OutcomeReason</div>
         }
 
-        <div class="card glass">
+        <div data-section="History" class="card glass">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
                 <ul class="timeline">
@@ -306,3 +306,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/section-tabs.js" asp-append-version="true"></script>
+}

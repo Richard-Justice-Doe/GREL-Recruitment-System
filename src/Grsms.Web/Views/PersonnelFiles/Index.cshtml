@@ -10,14 +10,23 @@
     </div>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-5"><input name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, staff number or file number" aria-label="Search" /></div>
-    <div class="col-md-4">
-        <select name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select" aria-label="Department">
-            <option value="">All departments</option>
-        </select>
+<form method="get" class="card glass mb-3 filter-bar">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-search">Search</label>
+            <input id="f-search" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, staff number or file number" />
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select">
+                <option value="">All departments</option>
+            </select>
+        </div>
+        <div class="col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+        </div>
     </div>
-    <div class="col-md-3"><button type="submit" class="btn btn-outline-primary w-100"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button></div>
 </form>
 
 <div class="card glass">

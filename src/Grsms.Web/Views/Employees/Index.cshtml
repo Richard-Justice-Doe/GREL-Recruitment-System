@@ -52,26 +52,37 @@
     }
 </ul>
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="card glass mb-3 filter-bar">
     <input type="hidden" name="tab" value="@tab" />
     <input type="hidden" name="view" value="@view" />
-    <div class="col-md-3"><input name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, staff number or position" aria-label="Search" /></div>
-    <div class="col-md-3">
-        <select name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select" aria-label="Department">
-            <option value="">All departments</option>
-        </select>
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label small" for="f-search">Search</label>
+            <input id="f-search" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, staff number or position" />
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select">
+                <option value="">All departments</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label small" for="f-site">Site</label>
+            <select id="f-site" name="siteId" asp-items="ViewBag.SiteFilterList" class="form-select">
+                <option value="">All sites</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label small" for="f-grade">Grade</label>
+            <select id="f-grade" name="gradeId" asp-items="ViewBag.GradeList" class="form-select">
+                <option value="">All grades</option>
+            </select>
+        </div>
+        <div class="col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" asp-route-tab="@tab" asp-route-view="@view" class="btn btn-outline-secondary">Clear</a>
+        </div>
     </div>
-    <div class="col-md-2">
-        <select name="siteId" asp-items="ViewBag.SiteFilterList" class="form-select" aria-label="Site">
-            <option value="">All sites</option>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <select name="gradeId" asp-items="ViewBag.GradeList" class="form-select" aria-label="Grade">
-            <option value="">All grades</option>
-        </select>
-    </div>
-    <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button></div>
 </form>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

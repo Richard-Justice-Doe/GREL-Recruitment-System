@@ -1229,3 +1229,8 @@ details[open] > summary > .doc-chevron { transform: rotate(180deg); }
     .emp-report > .card-body { padding: 12mm 14mm !important; }
 }
 @page emp-report { size: A4; margin: 0; }
+
+/* UI clean-up batch 3 (30 Nov 2026): every list's filters in the same card: labelled fields, then an outline "Filter" and
+   "Clear" (the page's one filled button stays the main action in the header). */
+.filter-bar > .card-body { padding: 0.85rem 1rem; }
+.filter-bar .form-label { margin-bottom: 0.2rem; font-weight: 600; color: var(--bs-secondary-color); }

@@ -19,14 +19,20 @@
     }
 </ul>
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="card glass mb-3 filter-bar">
     <input type="hidden" name="tab" value="@f.Tab" />
-    <div class="col-md-5">
-        <select name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select" aria-label="Department">
-            <option value="">All departments</option>
-        </select>
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select">
+                <option value="">All departments</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" asp-route-tab="@f.Tab" class="btn btn-outline-secondary">Clear</a>
+        </div>
     </div>
-    <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100">Filter</button></div>
 </form>
 
 <div class="card glass">

@@ -78,6 +78,8 @@ public class ActionCenterWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
 
         var request = await hrm.GetStringAsync($"/RecruitmentRequests/Details/{requestId}");
         Assert.Contains("process-timeline", request);
+        Assert.Contains("data-section-tabs data-section-default=\"Request\"", request); // batch 3: topic tabs; the decision card has no topic
+        Assert.Contains("data-section=\"History\"", request);
         Assert.Contains("Waiting for the Recruitment Officer to verify the request", request);
         Assert.Contains("RequestVerified", request); // the three checks on the decision form
         Assert.Contains("Overdue", request);

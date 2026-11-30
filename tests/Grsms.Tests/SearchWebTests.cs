@@ -55,6 +55,10 @@ public class SearchWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebFac
         Assert.Contains("No recruitment requests match.", byName); // HR may open requests: the section is named, empty
 
         Assert.Contains("Kwabena Searchable", await hr.GetStringAsync("/Search?q=4242"));
+
+        // Batch 3: every list has the same filter card (and PrimaryActionCheck keeps its Filter button outline).
+        foreach (var list in new[] { "/RecruitmentRequests", "/Vacancies", "/Applications", "/Employees", "/Probation", "/TalentPool", "/PersonnelFiles" })
+            Assert.Contains("filter-bar", await hr.GetStringAsync(list));
         Assert.Contains("Nothing matches", await hr.GetStringAsync("/Search?q=zzqqxx"));
 
         // An employee may open (their own) recruitment requests, not the employee list: the employee is not found.

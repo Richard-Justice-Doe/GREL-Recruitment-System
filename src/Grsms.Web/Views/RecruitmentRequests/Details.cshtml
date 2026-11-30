@@ -67,10 +67,10 @@ else
 </div>
 }
 
-<div class="row g-3">
+<div class="row g-3" data-section-tabs data-section-default="Request"> @* UI clean-up batch 3: topic tabs (js/section-tabs.js); the action cards on the right have no topic, so they always show *@
     @* ------------------------------------------------------------ left column: the form + history *@
     <div class="col-xl-7">
-        <div class="card glass mb-3">
+        <div data-section="Request" class="card glass mb-3">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-baseline mb-3">
                     <h2 class="h6 text-uppercase text-body-secondary mb-0">Recruitment request form</h2>
@@ -158,7 +158,7 @@ else
             </div>
         </div>
 
-        <div class="card glass">
+        <div data-section="History" class="card glass">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
                 <ul class="timeline">
@@ -321,7 +321,7 @@ else
         }
 
         @* Supporting documents *@
-        <div class="card glass">
+        <div data-section="Documents" class="card glass">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Supporting documents</h2>
                 <ul class="list-unstyled small mb-3">
@@ -383,3 +383,7 @@ else
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/section-tabs.js" asp-append-version="true"></script>
+}

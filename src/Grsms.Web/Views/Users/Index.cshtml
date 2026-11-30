@@ -42,21 +42,24 @@
     <li class="nav-item"><a class="nav-link @(showCandidates ? "active" : "")" asp-action="Index" asp-route-candidates="true">Candidates</a></li>
 </ul>
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="card glass mb-3 filter-bar">
     @if (showCandidates) { <input type="hidden" name="candidates" value="true" /> }
-    <div class="col-md-6"><input name="search" value="@search" class="form-control" placeholder="Name, email@(showCandidates ? "" : " or staff number")" aria-label="Search" /></div>
-    <div class="col-md-3">
-        <select name="sort" class="form-select" aria-label="Sort" data-auto-submit>
-            <option value="name" selected="@(sort == "name")">Sort by name</option>
-            <option value="recent" selected="@(sort == "recent")">Latest sign-in first</option>
-        </select>
-    </div>
-    <div class="col-md-3 d-flex gap-2">
-        <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button>
-        @if (!string.IsNullOrWhiteSpace(search))
-        {
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-5">
+            <label class="form-label small" for="f-search">Search</label>
+            <input id="f-search" name="search" value="@search" class="form-control" placeholder="Name, email@(showCandidates ? "" : " or staff number")" />
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label small" for="f-sort">Sort</label>
+            <select id="f-sort" name="sort" class="form-select" data-auto-submit>
+                <option value="name" selected="@(sort == "name")">By name</option>
+                <option value="recent" selected="@(sort == "recent")">Latest sign-in first</option>
+            </select>
+        </div>
+        <div class="col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
             <a asp-action="Index" asp-route-candidates="@(showCandidates ? "true" : null)" class="btn btn-outline-secondary" data-fresh>Clear</a>
-        }
+        </div>
     </div>
 </form>
 
@@ -153,7 +156,7 @@
                                     <input type="hidden" name="required" value="@(!u.TwoStepRequired)" />
                                     <input type="hidden" name="candidates" value="@showCandidates" />
                                     <input type="hidden" name="returnUrl" value="@thisPage" />
-                                    <button type="submit" class="btn btn-sm @(u.TwoStepRequired ? "btn-success" : "btn-outline-secondary")"
+                                    <button type="submit" class="btn btn-sm @(u.TwoStepRequired ? "btn-outline-success" : "btn-outline-secondary")"
                                             title="@(u.TwoStepRequired ? "Two-step sign-in required: click to stop requiring it" : "Require two-step sign-in for this person")"
                                             data-confirm="@(u.TwoStepRequired ? $"Stop requiring two-step sign-in for {u.FullName}?" : $"Require two-step sign-in for {u.FullName}? They set it up at their next sign-in.")">
                                         <i class="fa-solid fa-shield-halved"></i><span class="visually-hidden">@(u.TwoStepRequired ? "Two-step sign-in required" : "Require two-step sign-in")</span>

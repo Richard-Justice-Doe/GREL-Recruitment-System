@@ -92,7 +92,7 @@
 }
 else
 {
-    <form method="get" class="card glass mb-3">
+    <form method="get" class="card glass mb-3 filter-bar">
         <input type="hidden" name="tab" value="@f.Tab" />
         <div class="card-body row g-2 align-items-end">
             <div class="col-sm-6 col-lg-3">
@@ -114,7 +114,7 @@ else
                 </div>
             }
             <div class="col-sm-6 col-lg-3 d-flex gap-2">
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
                 <a asp-action="Index" asp-route-tab="@f.Tab" class="btn btn-outline-secondary">Clear</a>
             </div>
         </div>

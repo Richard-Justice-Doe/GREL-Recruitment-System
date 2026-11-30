@@ -21,14 +21,15 @@
 </div>
 <partial name="_CelebrationsToday" model='"summary"' /> @* 17 Nov 2026 *@
 
-<div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter by priority">
-    <a asp-action="Index" class="btn btn-sm @(filter is null ? "btn-primary" : "btn-outline-secondary")">All <span class="badge text-bg-light ms-1">@Model.Items.Count</span></a>
+@* UI clean-up batch 3 (30 Nov 2026): filter chips, like every other list (they were filled buttons). *@
+<ul class="nav nav-pills mb-3 flex-wrap" aria-label="Filter by priority">
+    <li class="nav-item"><a asp-action="Index" class="nav-link @(filter is null ? "active" : "")" aria-current="@(filter is null ? "true" : null)">All <span class="badge text-bg-light">@Model.Items.Count</span></a></li>
     @foreach (var p in Enum.GetValues<ActionPriority>())
     {
-        <a asp-action="Index" asp-route-priority="@p" class="btn btn-sm @(filter == p ? "btn-primary" : "btn-outline-secondary")"
-           aria-current="@(filter == p ? "true" : null)">@p.DisplayName() <span class="badge @PriorityCss(p) ms-1">@Model.Count(p)</span></a>
+        <li class="nav-item"><a asp-action="Index" asp-route-priority="@p" class="nav-link @(filter == p ? "active" : "")"
+           aria-current="@(filter == p ? "true" : null)">@p.DisplayName() <span class="badge @PriorityCss(p)">@Model.Count(p)</span></a></li>
     }
-</div>
+</ul>
 
 
 @* G2 (15 Nov 2026): the counts at a glance, then the actions in sections: overdue (red), due today (amber), coming up, and what
@@ -70,7 +71,7 @@
                         }
                     </div>
                 </div>
-                <a href="@TaskLinks.Url(Url, t)" class="btn btn-sm btn-primary action-go">@button <i class="fa-solid fa-chevron-right ms-1"></i></a>
+                <a href="@TaskLinks.Url(Url, t)" class="btn btn-sm btn-outline-primary action-go">@button <i class="fa-solid fa-chevron-right ms-1"></i></a>
             </article>
         }
     </div>

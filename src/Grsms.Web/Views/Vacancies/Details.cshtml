@@ -86,9 +86,9 @@ else
     <div class="alert alert-warning"><i class="fa-solid fa-rotate-left me-1"></i><strong>Returned for changes:</strong> @Model.ReturnComments</div>
 }
 
-<div class="row g-3">
+<div class="row g-3" data-section-tabs data-section-default="Overview"> @* UI clean-up batch 3: topic tabs (js/section-tabs.js); the action cards on the right have no topic, so they always show *@
     <div class="col-xl-7">
-        <div class="card glass mb-3">
+        <div data-section="Overview" class="card glass mb-3">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Overview</h2>
                 <dl class="details-grid">
@@ -114,14 +114,14 @@ else
             </div>
         </div>
 
-        <div class="card glass mb-3">
+        <div data-section="Job description" class="card glass mb-3">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Job description</h2>
                 <div style="white-space: pre-wrap">@Model.JobDescription</div>
             </div>
         </div>
 
-        <div class="card glass mb-3">
+        <div data-section="Job description" class="card glass mb-3">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">Requirements</h2>
                 <dl class="details-grid mb-3">
@@ -252,7 +252,7 @@ else
         }
 
         @* ---- Applications (Phase 5) *@
-        <div class="card glass mb-3">
+        <div data-section="Candidates" class="card glass mb-3">
             <div class="card-body p-4 d-flex justify-content-between align-items-center gap-2">
                 <div>
                     <h2 class="h6 text-uppercase text-body-secondary mb-1">Applications</h2>
@@ -270,7 +270,7 @@ else
         </div>
 
         @* ---- Interview guide (docs/36 AI-2) *@
-        <div class="card glass mb-3">
+        <div data-section="Candidates" class="card glass mb-3">
             <div class="card-body p-4 d-flex justify-content-between align-items-center gap-2">
                 <div>
                     <h2 class="h6 text-uppercase text-body-secondary mb-1">Interview guide</h2>
@@ -284,7 +284,7 @@ else
         @{
             var adverts = (IReadOnlyList<AdvertListItemDto>?)ViewBag.Adverts ?? [];
         }
-        <div class="card glass mb-3">
+        <div data-section="Adverts" class="card glass mb-3">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h2 class="h6 text-uppercase text-body-secondary mb-0">Job adverts (@adverts.Count)</h2>
@@ -322,7 +322,7 @@ else
         </div>
 
         @* ---- History *@
-        <div class="card glass">
+        <div data-section="History" class="card glass">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
                 <ul class="timeline">
@@ -344,3 +344,7 @@ else
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/section-tabs.js" asp-append-version="true"></script>
+}

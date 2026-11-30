@@ -4,6 +4,28 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Interface clean-up, batch 3 of 4 (consistency)
+
+**What changed**
+* **One filter design.** Every list's filters now sit in the same card, with labelled fields followed by an outline *Filter* and *Clear* (`.filter-bar`). Six lists used a bare row of unlabelled boxes with buttons named "Search" or just an icon: Employees, Personnel files, Probation, Talent pool, Users and Units. They now match the rest.
+* **One filled button per page.** The page's main action (e.g. *Raise request*, *Add staff account*) is the only filled button. The rest are outline:
+  * the *Filter* buttons on the 11 lists that had a filled one;
+  * the Action Center's row buttons; its priority buttons became filter chips, like every other list;
+  * *Add custom role* on Roles, where *Save permissions* is the main action;
+  * the two-step toggle on Users;
+  * the two card buttons on the candidate's home, where the "next step" box holds the main action.
+* **Topic tabs on long record pages.** Recruitment requests (*Request / Documents / History*), vacancies (*Overview / Job description / Candidates / Adverts / History*) and applications (*Application / Documents / Interviews / History*) use the same topic tabs as employees and onboarding, with *Everything* to see all.
+  * The action cards (*Your actions*, *Your decision*, *Ready?*, *Manage*, *Screening*, *Review*) have no topic, so they always show.
+  * A "Go ↓" link opens the topic it points into.
+  * Without JavaScript, everything shows as before.
+* **The check is wider.** `PrimaryActionCheck` (tests) now covers list pages, Home and the Action Center as well as record pages. Settings pages that have one *Save* per section are left out.
+
+**Checked:** 366/366 tests, with new checks for the filter card on seven lists and the topic tabs on the three record pages.
+
+**Not tested here:** the pages in a real browser.
+
+---
+
 ## 30 November 2026: Interface clean-up, batch 2 of 4 (navigation and search)
 
 **What changed**

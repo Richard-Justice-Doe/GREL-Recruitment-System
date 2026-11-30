@@ -77,7 +77,9 @@ public class AdvertWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebFac
 
         // ---- Recruitment Officer: "Create advert" on the vacancy page, pre-filled form
         var recruiter = await SignedInAsync("a.ro@grel.test");
-        Assert.Contains($"/Adverts/Create?vacancyId={vacancyId}", await recruiter.GetStringAsync($"/Vacancies/Details/{vacancyId}"));
+        var vacancyPage = await recruiter.GetStringAsync($"/Vacancies/Details/{vacancyId}");
+        Assert.Contains($"/Adverts/Create?vacancyId={vacancyId}", vacancyPage);
+        Assert.Contains("data-section=\"Adverts\"", vacancyPage); // batch 3: topic tabs on the vacancy
         var form = await recruiter.GetStringAsync($"/Adverts/Create?vacancyId={vacancyId}");
         Assert.Contains("rubber processing line", form);
 

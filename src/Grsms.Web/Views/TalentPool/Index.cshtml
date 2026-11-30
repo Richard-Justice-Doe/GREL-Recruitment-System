@@ -33,10 +33,15 @@
 
 <partial name="_CandidatesTabs" />
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4"><input name="search" value="@f.Search" class="form-control" placeholder="Name, skills, field of study, position" aria-label="Search" /></div>
-    <div class="col-md-3">
-        <select name="minEducation" class="form-select" aria-label="Minimum education">
+<form method="get" class="card glass mb-3 filter-bar">
+    <div class="card-body row g-2 align-items-end">
+    <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="f-search">Search</label>
+        <input id="f-search" name="search" value="@f.Search" class="form-control" placeholder="Name, skills, field of study, position" />
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="f-education">Minimum education</label>
+        <select id="f-education" name="minEducation" class="form-select">
             <option value="">Any education</option>
             @foreach (var level in Enum.GetValues<EducationLevel>())
             {
@@ -44,16 +49,24 @@
             }
         </select>
     </div>
-    <div class="col-md-2"><input name="minYears" type="number" min="0" max="50" value="@f.MinYears" class="form-control" placeholder="Min. years" aria-label="Minimum years of experience" /></div>
-    <div class="col-md-2">
-        <select name="reached" class="form-select" aria-label="Got at least as far as">
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="f-years">Min. years' experience</label>
+        <input id="f-years" name="minYears" type="number" min="0" max="50" value="@f.MinYears" class="form-control" />
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="f-reached">Got as far as</label>
+        <select id="f-reached" name="reached" class="form-select">
             <option value="">Any stage</option>
             <option value="shortlisted" selected="@(f.Reached == "shortlisted")">Shortlisted or further</option>
             <option value="interviewed" selected="@(f.Reached == "interviewed")">Interviewed or further</option>
             <option value="offered" selected="@(f.Reached == "offered")">Offered</option>
         </select>
     </div>
-    <div class="col-md-1"><button type="submit" class="btn btn-outline-primary w-100" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button></div>
+    <div class="col-lg-2 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </div>
+    </div>
 </form>
 
 @if (mayInvite && openVacancies.Count == 0)

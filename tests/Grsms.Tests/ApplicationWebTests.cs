@@ -141,6 +141,7 @@ public class ApplicationWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsW
         var appId = Regex.Match(list, @"/Applications/Details/(\d+)").Groups[1].Value;
         var details = await recruiter.GetStringAsync($"/Applications/Details/{appId}");
         Assert.Contains("Six years on Caterpillar fleets.", details);
+        Assert.Contains("data-section=\"Documents\"", details); // batch 3: topic tabs on the application
         Assert.Contains("Hydraulics", details);
         var attachmentId = Regex.Match(details, @"attachmentId=(\d+)").Groups[1].Value;
         var cv = await recruiter.GetAsync($"/Applications/Download/{appId}?attachmentId={attachmentId}");

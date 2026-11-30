@@ -34,7 +34,7 @@
     </div>
 </div>
 
-<form method="get" class="card glass mb-3">
+<form method="get" class="card glass mb-3 filter-bar">
     <div class="card-body row g-2 align-items-end">
         <div class="col-sm-6 col-lg-3">
             <label class="form-label small" for="UserName">User</label>
@@ -73,7 +73,7 @@
             <input id="To" name="To" type="date" value="@q.To?.ToString("yyyy-MM-dd")" class="form-control" />
         </div>
         <div class="col-12 d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
             <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
         </div>
     </div>

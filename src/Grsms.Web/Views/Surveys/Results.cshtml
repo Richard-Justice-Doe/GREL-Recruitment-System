@@ -22,12 +22,12 @@
     }
 </ul>
 
-<form method="get" class="card glass mb-3">
+<form method="get" class="card glass mb-3 filter-bar">
     <input type="hidden" name="Type" value="@f.Type" />
     <div class="card-body row g-2 align-items-end">
         <partial name="_ReportFilters" model="(f.DivisionId, f.DepartmentId, f.From, f.To)" />
         <div class="col-sm-6 col-lg-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
             <a asp-action="Results" asp-route-type="@f.Type" class="btn btn-outline-secondary">Clear</a>
         </div>
     </div>

@@ -8,10 +8,13 @@ namespace Grsms.Tests.Infrastructure;
 /// filled primary/success button. Jump links ("Go ↓") and secondary actions are outline buttons. Not counted: the per-document
 /// buttons inside the folded checklist rows (each row is its own small task) and buttons inside pop-up dialogs.
 /// Runs on every GET through <see cref="GrsmsWebFactory.NewClient"/>, so all the states the web tests reach are covered.
+/// UI clean-up batch 3 (30 Nov 2026): list pages too ("/Vacancies", "/Users/Index", Home, the Action Center ...): the header's
+/// main action is the only filled button; filters and row actions are outline. Not checked: the settings pages that have one
+/// Save per section (System settings, AI settings, Profile).
 /// </summary>
 public sealed partial class PrimaryActionCheck : DelegatingHandler
 {
-    [GeneratedRegex(@"^/(RecruitmentRequests|Vacancies|Adverts|Applications|Interviews|Onboarding|Probation|Employees|PersonnelFiles|MyApplications)/Details/\d+$|^/Hiring/Case/\d+$")]
+    [GeneratedRegex(@"^/(RecruitmentRequests|Vacancies|Adverts|Applications|Interviews|Onboarding|Probation|Employees|PersonnelFiles|MyApplications)/Details/\d+$|^/Hiring/Case/\d+$|^/(?!(SystemSettings|AiSettings|Profile)(/|$))([A-Za-z]+(/Index)?)?$")]
     private static partial Regex RecordPage();
 
     [GeneratedRegex(@"<(a|button)\b[^>]*\bclass=""[^""]*\bbtn-(?:primary|success)\b[^""]*""[^>]*>(.*?)</\1>", RegexOptions.Singleline)]

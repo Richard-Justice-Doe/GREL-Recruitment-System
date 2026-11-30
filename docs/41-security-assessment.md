@@ -70,9 +70,9 @@ The material risks concern **personal data protection**:
 | M6 | Medium (governance) | One Recruitment Officer can review a request, publish the vacancy and advert, validate scores and approve a hire alone | business rules of 9 and 17 Nov 2026 (docs/41 §4) |
 | L1 | Low | HSTS left at the 30-day default, no `includeSubDomains` | `Program.cs` (`app.UseHsts()`) |
 | L2 | Low | PDF rendering runs Chromium with `--no-sandbox` and network access | `Infrastructure/Documents/ChromiumPdfRenderer.cs` |
-| L3 | Low | Notification "open" changes state on a GET request | `Web/Controllers/NotificationsController.cs` (`Open`) |
+| L3 | Low | ✅ **Fixed 30 Nov 2026.** Notification "open" changed state on a GET request; it is now a POST checked by the anti-forgery token | `Web/Controllers/NotificationsController.cs` (`Open`) |
 | L4 | Low | The lockout message reveals that an email has an account (after 5 wrong passwords) | `AccountController.Login` |
-| L5 | Low | Logs contain recipients' email addresses | `Infrastructure/Email/EmailService.cs`, `EmailQueue.cs`, `Application/Common/WorkflowMailer.cs` |
+| L5 | Low | ✅ **Fixed 30 Nov 2026.** Logs contained recipients' email addresses and phone numbers; now masked (`a***@gmail.com`, `******4567`) by `Application/Common/LogMask.cs` | `Infrastructure/Email/EmailService.cs`, `EmailQueue.cs`, `Application/Common/WorkflowMailer.cs`, `SmsSender.cs`, `DbInitializer.cs`, `AccountController.cs` |
 | L6 | Low | Database connection without TLS (inside the private Docker network) | `docker-compose.prod.yml` connection string |
 | L7 | Low | Word-preview zip limit trusts each entry's declared size | `Infrastructure/Documents/DocxHtmlPreview.cs` (line 49) |
 | L8 | Low | The rich-text editor writes `source.value` into `innerHTML` (mitigated by the server sanitizer and the CSP) | `wwwroot/js/rich-text-editor.js` (line 109) |
@@ -423,7 +423,7 @@ GRSMS does not run on IIS today. The IIS and Windows guidance below applies only
 | Encrypted backups; keys excluded; restore test | H4 | 1 day | `deploy/backup.sh`, `docker-compose.prod.yml`, docs/21 |
 | Per-user rate limits on uploads, applications, messages | M3 | 0.5 day | `Program.cs`, `RateLimits.cs`, upload / apply / post actions |
 | HSTS one year, Chromium network block, container hardening | L1, L2 | 0.5 day | `Program.cs`, `ChromiumPdfRenderer.cs`, `docker-compose.prod.yml` |
-| Mask emails in logs; POST for notification open | L5, L3 | 0.5 day | `EmailService.cs`, `EmailQueue.cs`, `WorkflowMailer.cs`, `NotificationsController.cs`, notification views |
+| ✅ Done 30 Nov 2026: mask emails in logs; POST for notification open | L5, L3 | 0.5 day | `EmailService.cs`, `EmailQueue.cs`, `WorkflowMailer.cs`, `NotificationsController.cs`, notification views |
 
 ### 12.3 Long term (1–3 months)
 * **Column encryption** of bank account, SSNIT, ID numbers, religion and medical fields, plus host disk encryption (M1).

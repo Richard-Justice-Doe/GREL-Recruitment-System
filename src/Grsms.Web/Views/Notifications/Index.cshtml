@@ -26,19 +26,22 @@
         }
         @foreach (var n in Model)
         {
-            <a asp-action="Open" asp-route-id="@n.Id" class="list-group-item list-group-item-action bg-transparent py-3 @(n.IsRead ? "" : "fw-semibold")">
-                <div class="d-flex justify-content-between gap-3">
+            @* A form, not a link: opening marks the notification read (docs/41 L3). *@
+            <form asp-action="Open" asp-route-id="@n.Id" method="post" class="list-group-item p-0 bg-transparent">
+            <button type="submit" class="list-group-item-action btn rounded-0 border-0 w-100 text-start bg-transparent px-3 py-3 @(n.IsRead ? "" : "fw-semibold")">
+                <span class="d-flex justify-content-between gap-3">
                     <span>
                         @if (!n.IsRead) { <span class="badge rounded-pill bg-primary me-1" aria-label="Unread">&nbsp;</span> }
                         @n.Title
                     </span>
                     <small class="text-body-secondary text-nowrap fw-normal">@n.CreatedAt.ToString("dd MMM HH:mm")</small>
-                </div>
+                </span>
                 @if (n.Body is not null)
                 {
-                    <div class="small text-body-secondary fw-normal mt-1">@n.Body</div>
+                    <span class="d-block small text-body-secondary fw-normal mt-1">@n.Body</span>
                 }
-            </a>
+            </button>
+            </form>
         }
     </div>
 </div>

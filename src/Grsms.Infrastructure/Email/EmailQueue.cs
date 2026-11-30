@@ -50,7 +50,7 @@ public sealed class EmailSendingWorker(EmailQueue queue, IServiceScopeFactory sc
         {
             if (grace.IsCancellationRequested)
             {
-                logger.LogError("GRSMS stopped before the email '{Subject}' to {To} could be sent.", left.Subject, left.To);
+                logger.LogError("GRSMS stopped before the email '{Subject}' to {To} could be sent.", left.Subject, Application.Common.LogMask.Email(left.To));
                 continue;
             }
             await SendOnceAsync(left, grace.Token);
@@ -64,7 +64,7 @@ public sealed class EmailSendingWorker(EmailQueue queue, IServiceScopeFactory sc
             if (await SendOnceAsync(email, ct)) return;
             if (attempt >= RetryDelays.Length)
             {
-                logger.LogError("The email '{Subject}' to {To} could not be sent after {Attempts} attempts and was dropped.", email.Subject, email.To, attempt + 1);
+                logger.LogError("The email '{Subject}' to {To} could not be sent after {Attempts} attempts and was dropped.", email.Subject, Application.Common.LogMask.Email(email.To), attempt + 1);
                 return;
             }
             try { await Task.Delay(RetryDelays[attempt], ct); }
@@ -85,7 +85,7 @@ public sealed class EmailSendingWorker(EmailQueue queue, IServiceScopeFactory sc
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Sending the email '{Subject}' to {To} failed.", email.Subject, email.To);
+            logger.LogWarning(ex, "Sending the email '{Subject}' to {To} failed.", email.Subject, Application.Common.LogMask.Email(email.To));
             return false;
         }
     }

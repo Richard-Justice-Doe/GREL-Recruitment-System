@@ -44,7 +44,7 @@ public class SmsSender(IOptions<SmsOptions> options, ILogger<SmsSender> logger) 
             Directory.CreateDirectory(folder);
             var file = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.txt");
             await File.WriteAllTextAsync(file, $"To: {phone}\nFrom: {_options.SenderId}\n\n{text}\n", Encoding.UTF8, ct);
-            logger.LogInformation("SMS switched off: message to {Phone} saved to {File}", phone, file);
+            logger.LogInformation("SMS switched off: message to {Phone} saved to {File}", Application.Common.LogMask.Phone(phone), file);
             return;
         }
 
@@ -58,6 +58,6 @@ public class SmsSender(IOptions<SmsOptions> options, ILogger<SmsSender> logger) 
         using var response = await Http.GetAsync(url, ct);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"The SMS provider answered {(int)response.StatusCode} {response.ReasonPhrase}.");
-        logger.LogInformation("SMS sent to {Phone}", phone);
+        logger.LogInformation("SMS sent to {Phone}", Application.Common.LogMask.Phone(phone));
     }
 }

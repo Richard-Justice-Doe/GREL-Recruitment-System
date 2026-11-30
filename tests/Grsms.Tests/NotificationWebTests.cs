@@ -100,7 +100,10 @@ public class NotificationWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
             notificationId = await db.Notifications.Where(n => n.UserId == candidate).Select(n => n.Id).SingleAsync();
             invitationId = await db.SurveyInvitations.Where(i => i.JobApplicationId == applicationId).Select(i => i.Id).SingleAsync();
         }
-        var open = await cand.GetAsync($"/Notifications/Open/{notificationId}");
+        // docs/41 L3: a plain GET (e.g. a link on another site) no longer marks it read.
+        Assert.Equal(HttpStatusCode.NotFound, (await cand.GetAsync($"/Notifications/Open/{notificationId}")).StatusCode);
+        Assert.Contains("1 unread notification", await cand.GetStringAsync("/"));
+        var open = await cand.PostFormAsync("/Notifications", $"/Notifications/Open/{notificationId}", new());
         Assert.Equal($"/Surveys/Take/{invitationId}", open.Headers.Location!.ToString());
         Assert.DoesNotContain("unread notification", await cand.GetStringAsync("/"));
         Assert.Contains("Answer the survey", await cand.GetStringAsync($"/MyApplications/Details/{applicationId}"));

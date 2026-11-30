@@ -82,7 +82,7 @@ public static class DbInitializer
                 existing.IsActive = true;
                 await userManager.UpdateAsync(existing);
             }
-            logger.LogInformation("Gave the Super Admin role to the existing administrator account {Email}", email);
+            logger.LogInformation("Gave the Super Admin role to the existing administrator account {Email}", Application.Common.LogMask.Email(email));
             return;
         }
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -113,6 +113,6 @@ public static class DbInitializer
         }
 
         await userManager.AddToRolesAsync(admin, [Roles.SuperAdmin, Roles.Employee]);
-        logger.LogInformation("Created the first Super Admin account {Email}", email);
+        logger.LogInformation("Created the first Super Admin account {Email}", Application.Common.LogMask.Email(email));
     }
 }

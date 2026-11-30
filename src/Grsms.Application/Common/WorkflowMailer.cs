@@ -34,7 +34,7 @@ public class WorkflowMailer(IUserDirectory users, IEmailService email, ICurrentU
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not send a text message to {Phone}", number);
+            logger.LogWarning(ex, "Could not send a text message to {Phone}", LogMask.Phone(number));
         }
     }
 
@@ -110,7 +110,7 @@ public class WorkflowMailer(IUserDirectory users, IEmailService email, ICurrentU
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not send '{Subject}' to {Email}", subject, to.Email);
+            logger.LogWarning(ex, "Could not send '{Subject}' to {Email}", subject, LogMask.Email(to.Email));
         }
 
         try

@@ -4,6 +4,21 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Security fixes L3 and L5: notification open is a POST, contact details masked in logs
+
+The two remaining low-risk items of the security assessment ([41](41-security-assessment.md), §12.2) that needed only code.
+
+**What changed**
+* **L3, notification open** (`Web/Controllers/NotificationsController.cs`, `Views/Notifications/Index.cshtml`): opening a notification marks it read, so it is now a POST checked by the anti-forgery token. Each row of the bell list is a small form with a full-width button that looks the same as before. A link on another site can no longer mark someone's notifications read; a GET on the old address gives *not found*. Nothing else linked to it: emails link straight to their pages.
+* **L5, contact details in logs** (new `Application/Common/LogMask.cs`): every log line that wrote an email address or phone number now writes it masked: `ama.mensah@gmail.com` → `a***@gmail.com`, `+233241234567` → `******4567`; several addresses are masked one by one. 13 lines in `EmailService`, `EmailQueue`, `WorkflowMailer`, `SmsSender`, `DbInitializer` and `AccountController`. The emails and text messages themselves are unchanged.
+* No database change, no permission change.
+
+**Checked:** 360/360 tests, including the new `LogMaskTests` and the bell journey in `NotificationWebTests` (a GET no longer marks the notification read; the POST does and follows its link).
+
+**Not tested here:** the bell list in a real browser (exercised as HTML by the web tests).
+
+---
+
 ## 23 November 2026: AI connection rewritten: retries when the provider is busy, clear reasons for every failure
 
 Requested by the user after the AI kept failing on the server with Gemini (`gemini-3.1-flash-lite`): first "The provider refused the API key", then "The provider had a service error" and a time-out. Google was answering **503 "This model is currently experiencing high demand"**, but GRSMS dropped that reason, showed only "AI is not available right now", and gave up after one try.

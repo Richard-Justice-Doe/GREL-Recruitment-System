@@ -55,7 +55,7 @@ public class EmailService(IOptions<EmailOptions> options, ILogger<EmailService> 
     {
         if (string.IsNullOrWhiteSpace(settings.Get(SettingCatalogue.SmtpHost))) return SendNowAsync(to, subject, htmlBody, ct);
         queue.Enqueue(new OutgoingEmail(to, subject, htmlBody, DateTime.UtcNow));
-        logger.LogInformation("Email '{Subject}' to {To} queued for sending ({Waiting} waiting)", subject, to, queue.Count);
+        logger.LogInformation("Email '{Subject}' to {To} queued for sending ({Waiting} waiting)", subject, Application.Common.LogMask.Email(to), queue.Count);
         return Task.CompletedTask;
     }
 
@@ -79,7 +79,7 @@ public class EmailService(IOptions<EmailOptions> options, ILogger<EmailService> 
             Directory.CreateDirectory(folder);
             client.DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory;
             client.PickupDirectoryLocation = folder;
-            logger.LogInformation("Email '{Subject}' to {To} saved to {Folder} (no SMTP host configured)", subject, to, folder);
+            logger.LogInformation("Email '{Subject}' to {To} saved to {Folder} (no SMTP host configured)", subject, Application.Common.LogMask.Email(to), folder);
         }
         else
         {
@@ -89,7 +89,7 @@ public class EmailService(IOptions<EmailOptions> options, ILogger<EmailService> 
             client.Timeout = SmtpTimeoutMilliseconds;
             if (!string.IsNullOrEmpty(_options.UserName))
                 client.Credentials = new NetworkCredential(_options.UserName, _options.Password);
-            logger.LogInformation("Sending email '{Subject}' to {To} via {Host}", subject, to, _options.SmtpHost);
+            logger.LogInformation("Sending email '{Subject}' to {To} via {Host}", subject, Application.Common.LogMask.Email(to), _options.SmtpHost);
         }
 
         await client.SendMailAsync(message, ct);

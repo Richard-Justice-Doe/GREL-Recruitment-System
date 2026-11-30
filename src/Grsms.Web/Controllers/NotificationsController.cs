@@ -13,7 +13,9 @@ public class NotificationsController(INotificationCenter notifications, ICurrent
 
     public async Task<IActionResult> Index(CancellationToken ct) => View(await notifications.ListAsync(me.UserId!, Shown, ct));
 
-    /// <summary>Marks the notification read and goes to its page. Links are stored as paths inside GRSMS only.</summary>
+    /// <summary>Marks the notification read and goes to its page. Links are stored as paths inside GRSMS only.
+    /// A POST (docs/41 L3), so a link on another site cannot mark someone's notifications read.</summary>
+    [HttpPost]
     public async Task<IActionResult> Open(long id, CancellationToken ct)
     {
         var link = await notifications.OpenAsync(me.UserId!, id, ct);

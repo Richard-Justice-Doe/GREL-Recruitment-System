@@ -18,7 +18,10 @@
     var greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
     var showCalendar = d.ClosingDays is not null;
-    var showBottom = d.InProgress is not null || d.LatestCandidates is not null;
+    // UI clean-up (30 Nov 2026): empty panels are left out; the hero already says when nothing is waiting.
+    var showRequests = d.InProgress is { Count: > 0 };
+    var showCandidates = d.LatestCandidates is { Count: > 0 };
+    var showBottom = showRequests || showCandidates;
 
     // Tasks come oldest first, so the first one is the one to start with.
     var overdueCount = d.Tasks.Count(t => (DateTime.UtcNow - t.Since).TotalDays >= 3);
@@ -136,21 +139,15 @@
     </p>
 }
 
-@* ---------------------------------------------------------------- Your to-dos: one card per thing waiting for you *@
+@* ---------------------------------------------------------------- Your to-dos: one card per thing waiting for you
+   UI clean-up (30 Nov 2026): left out when there are none; the welcome banner already says "You're all caught up". *@
+@if (d.Tasks.Count > 0)
+{
 <section aria-labelledby="todos-title">
     <div class="section-head">
         <h2 id="todos-title">Your to-dos</h2>
         <span class="section-sub">Only things waiting for you, oldest first · <a asp-controller="ActionCenter" asp-action="Index">Action Center: all, by priority</a></span>
     </div>
-    @if (d.Tasks.Count == 0)
-    {
-        <div class="todo-empty">
-            <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
-            <span>You're all caught up. Nothing is waiting for you.</span>
-        </div>
-    }
-    else
-    {
         <div class="todo-grid">
             @foreach (var t in d.Tasks)
             {
@@ -190,8 +187,8 @@
         {
             <p class="dash-more mt-n3 mb-4">Showing the @d.Tasks.Count oldest of @d.TaskTotal. <a asp-controller="ActionCenter" asp-action="Index">See them all, by priority, in the Action Center</a>.</p>
         }
-    }
 </section>
+}
 
 @* ---------------------------------------------------------------- Phase 21: onboarding and probation widgets *@
 @if (!Model.Workforce.IsEmpty)
@@ -200,17 +197,19 @@
 }
 
 @* ---------------------------------------------------------------- IT Manager: job adverts (11 Nov 2026, docs/29 change 2) *@
+@* UI clean-up (30 Nov 2026): cards showing 0 are folded into one short "Nothing in" line under the cards, still as links. *@
 @if (d.AdvertCards is { } ac)
 {
+    var advertCards = new[]
+    {
+        ("Awaiting your approval", "fa-hourglass-half", ac.AwaitingApproval, "it", "tone-offer"),
+        ("Scheduled", "fa-clock", ac.Scheduled, "scheduled", "tone-probation"),
+        ("Active (published)", "fa-tower-broadcast", ac.Active, "live", "tone-onboard"),
+        ("Expired or closed", "fa-box-archive", ac.Expired, "closed", "tone-hire"),
+    };
     <h2 class="h6 text-uppercase text-body-secondary mb-2">Job adverts</h2>
-    <div class="kpi-grid mb-3">
-        @foreach (var (title, icon, count, tab, tone) in new[]
-                 {
-                     ("Awaiting your approval", "fa-hourglass-half", ac.AwaitingApproval, "it", "tone-offer"),
-                     ("Scheduled", "fa-clock", ac.Scheduled, "scheduled", "tone-probation"),
-                     ("Active (published)", "fa-tower-broadcast", ac.Active, "live", "tone-onboard"),
-                     ("Expired or closed", "fa-box-archive", ac.Expired, "closed", "tone-hire"),
-                 })
+    <div class="kpi-grid mb-2">
+        @foreach (var (title, icon, count, tab, tone) in advertCards.Where(a => a.Item3 > 0))
         {
             <section class="dash-card kpi-card @tone">
                 <header class="kpi-head">
@@ -222,6 +221,7 @@
             </section>
         }
     </div>
+    <partial name="_NothingIn" model='advertCards.Where(a => a.Item3 == 0).Select(a => (a.Item1, Url.Action("Index", "Adverts", new { tab = a.Item4 }))).ToList()' />
 }
 
 @* ---------------------------------------------------------------- Action cards (docs/32, 11 November 2026)
@@ -229,8 +229,9 @@
    for you is listed one by one under "Your to-dos", and onboarding and probation are in the workforce panel. *@
 @if (d.Cards.Count > 0)
 {
-    <div class="kpi-grid mb-3">
-        @foreach (var c in d.Cards)
+    string CardUrl(ActionCardDto c) => Url.Action(c.Action, c.Controller, c.Route.ToDictionary(x => x.Key, x => (object?)x.Value))!;
+    <div class="kpi-grid mb-2">
+        @foreach (var c in d.Cards.Where(c => c.Count > 0))
         {
             var waiting = c.Attention && c.Count > 0;
             <section class="dash-card kpi-card action-card @c.Tone @(waiting ? "is-waiting" : "")">
@@ -250,6 +251,7 @@
             </section>
         }
     </div>
+    <partial name="_NothingIn" model='d.Cards.Where(c => c.Count == 0).Select(c => (c.Title, (string?)CardUrl(c))).ToList()' />
 }
 
 <div class="row g-3">
@@ -259,9 +261,9 @@
         {
             <div class="row g-3">
                 @* ---------------------------------------------------------------- Requests in progress *@
-                @if (d.InProgress is not null)
+                @if (showRequests)
                 {
-                    <div class="@(d.LatestCandidates is not null ? "col-lg-6" : "col-12")">
+                    <div class="@(showCandidates ? "col-lg-6" : "col-12")">
                         <section class="dash-card h-100">
                             <header class="dash-card-head">
                                 <h2><i class="fa-solid fa-bars-progress"></i> Requests in approval</h2>
@@ -307,9 +309,9 @@
                 }
 
                 @* ---------------------------------------------------------------- Latest candidates *@
-                @if (d.LatestCandidates is not null)
+                @if (showCandidates)
                 {
-                    <div class="@(d.InProgress is not null ? "col-lg-6" : "col-12")">
+                    <div class="@(showRequests ? "col-lg-6" : "col-12")">
                         <section class="dash-card h-100">
                             <header class="dash-card-head">
                                 <h2><i class="fa-solid fa-id-badge"></i> Latest candidates</h2>

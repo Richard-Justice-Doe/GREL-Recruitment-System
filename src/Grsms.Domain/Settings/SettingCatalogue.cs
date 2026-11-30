@@ -98,6 +98,11 @@ public static class SettingCatalogue
     public const string CelebrationMessages = "Celebrations:Messages";
     public const string CelebrationFromHourGmt = "Celebrations:FromHourGmt";
 
+    // 30 Nov 2026 (UI clean-up): modules GREL does not use are switched off: hidden from every menu and page, data kept.
+    public const string ModulesGroup = "Modules in use";
+    public const string KnowledgeModule = "Modules:KnowledgeBase";
+    public const string ExecutiveModule = "Modules:ExecutiveDashboard";
+
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
     public const string EmployeeApiUrl = "EmployeeApi:Url";
@@ -194,6 +199,9 @@ public static class SettingCatalogue
         new(LetterSignatoryName, Letters, "Signatory's name", "Who signs the letters, e.g. Ama Mensah. Empty = the letters are signed \"Human Resources\".", SettingKind.Text, MaxLength: 150),
         new(LetterSignatoryTitle, Letters, "Signatory's title", "e.g. Human Resources Manager.", SettingKind.Text, MaxLength: 150),
         new(LetterSignatureFile, LetterSignatureGroup, "Signature image", "Stored file name of the uploaded signature.", SettingKind.Text, MaxLength: 300),
+
+        new(KnowledgeModule, ModulesGroup, "Policies & procedures (knowledge base)", "Off = hidden from the menu, Home and Administration; the documents stay stored and come back when switched on.", SettingKind.Switch, "false"),
+        new(ExecutiveModule, ModulesGroup, "Executive dashboard", "Off = hidden from the menu; the Reports stay. Its figures come back when switched on.", SettingKind.Switch, "false"),
 
         new(CelebrateBirthdays, CelebrationsGroup, "Celebrate birthdays", "Show today's and upcoming birthdays (day and month only, never the year or age).", SettingKind.Switch, "true"),
         new(CelebrateAnniversaries, CelebrationsGroup, "Celebrate work anniversaries", "Years of service from the date joined (1, 2, … with 5, 10, 15 … highlighted).", SettingKind.Switch, "true"),

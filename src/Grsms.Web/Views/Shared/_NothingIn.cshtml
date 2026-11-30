@@ -1,0 +1,15 @@
+@* UI clean-up (30 Nov 2026): instead of a row of cards that all say 0, one quiet line naming them, each still a link.
+   Model: (Title, Url) of the figures that are 0. Nothing is shown when the list is empty. *@
+@model IReadOnlyList<(string Title, string? Url)>
+@if (Model.Count > 0)
+{
+    <p class="dash-quiet mb-3">
+        <i class="fa-regular fa-circle-check me-1" aria-hidden="true"></i><span class="fw-semibold">All clear:</span>
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var (title, url) = Model[i];
+            if (i > 0) { <span aria-hidden="true"> · </span> }
+            if (url is null) { <span>@title</span> } else { <a href="@url">@title</a> }
+        }
+    </p>
+}

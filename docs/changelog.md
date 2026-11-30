@@ -4,6 +4,22 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Interface clean-up, batch 1 of 4 (less clutter)
+
+Users (HR, HODs, employees, candidates) said the interface was crowded and repetitive. This is the first of four batches; the next ones cover navigation and search, consistent filters and buttons, and the phone layout.
+
+**What changed**
+* **One page title.** The top bar no longer repeats the page's heading on desktop. It still shows the title on phones, where it stays in view while scrolling (`_Layout.cshtml`). *Change password* gets its own heading.
+* **One "what's next" box per record.** Requests, vacancies and applications that have a process guide show *Your next step* inside the guide, not as a separate banner above it. The "follow up with…" line is gone because the guide already names the owner and waiting time (`_ProcessGuide.cshtml`). Pages without a guide keep the banner.
+* **No rows of zeros on Home.** Cards and workforce tiles at 0 are folded into one "All clear: …" line, and each name is still a link (`_NothingIn.cshtml`, `_WorkforcePanel.cshtml`). Empty *Your to-dos*, *Requests in approval* and *Latest candidates* panels are left out, since the welcome banner already says when nothing is waiting. There is no "0" badge on *Vacancies* in the menu.
+* **Modules switched off: Policies & procedures (knowledge base) and Executive dashboard.** A new *Modules in use* group in System settings has both switches off by default. While a module is off it is hidden from the menu and Administration, and its pages refuse (`ModuleOnRequirement` in `Policies.cs`). **No data is deleted**: switching a module back on restores it.
+
+**Checked:** 365/365 tests, including the new `ModuleSwitchWebTests` (off → hidden and refused; on → back).
+
+**Not tested here:** the pages in a real browser.
+
+---
+
 ## 30 November 2026: My team, the manager dashboard
 
 The "Manager dashboard" from the docs/35 roadmap. User guide: [42 My team](42-my-team.md).

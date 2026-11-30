@@ -37,7 +37,8 @@
         : Model.CanPublish ? (true, "publish the vacancy", "No approval is needed: the Managing Director has approved the request.", "ready")
         : (false, Model.Status.DisplayName(), null, null);
 }
-<partial name="_NextStepBanner" model="nextStep" />
+@* UI clean-up (30 Nov 2026): with a process guide, "Your next step" is shown inside it (one box, not two). *@
+@if (ViewBag.Process is null) { <partial name="_NextStepBanner" model="nextStep" /> } else { ViewData["NextStep"] = nextStep; }
 
 @* docs/37 CR5: the process guide; the old stepper is the fallback. *@
 @if (ViewBag.Process is Grsms.Application.Process.ProcessGuideDto process)

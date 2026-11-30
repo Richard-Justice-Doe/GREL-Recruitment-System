@@ -1,0 +1,37 @@
+@* Phase 21: onboarding and probation widgets on the Home dashboard: HR's six, the Head of Department's four.
+   Each count links to the list it comes from; counts needing action are highlighted.
+   UI clean-up (30 Nov 2026): only counts above 0 get a tile; the others are named on one "All clear" line, and a group
+   with nothing at all is that line alone. *@
+@model Grsms.Application.Workforce.WorkforcePanelDto
+@{
+    async Task Group(string title, IReadOnlyList<Grsms.Application.Workforce.WorkforceWidgetDto> widgets)
+    {
+        if (widgets.Count == 0) return;
+        string Link(Grsms.Application.Workforce.WorkforceWidgetDto w) => Url.Action(w.Action, w.Controller, w.Route.ToDictionary(k => k.Key, k => (object?)k.Value))!;
+        var busy = widgets.Where(w => w.Count > 0).ToList();
+        var clear = widgets.Where(w => w.Count == 0).Select(w => (w.Title, (string?)Link(w))).ToList();
+        if (busy.Count == 0)
+        {
+            <h2 class="h6 text-uppercase text-body-secondary mb-1">@title</h2>
+            <partial name="_NothingIn" model="clear" />
+            return;
+        }
+        <section class="dash-card mb-3" aria-label="@title">
+            <div class="dash-card-head"><h2><i class="fa-solid fa-user-check"></i>@title</h2></div>
+            <div class="row g-2">
+                @foreach (var w in busy)
+                {
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <a class="ats-tile d-block text-decoration-none h-100 @(w.Attention ? "border-warning" : "")" href="@Link(w)">
+                            <div class="ats-tile-value @(w.Attention ? "text-warning" : "")"><i class="fa-solid @w.Icon me-1 small"></i>@w.Count</div>
+                            <div class="ats-tile-label">@w.Title</div>
+                        </a>
+                    </div>
+                }
+            </div>
+            <div class="mt-2"><partial name="_NothingIn" model="clear" /></div>
+        </section>
+    }
+}
+@{ await Group("Onboarding and probation (HR)", Model.Hr); }
+@{ await Group("My department's new employees", Model.Hod); }

@@ -93,10 +93,14 @@
         }
         @if (isStaff)
         {
-            @* docs/36 AI-7: GREL's policies and procedures, with the question box *@
-            <a class="nav-link @Active("Knowledge")" asp-controller="Knowledge" asp-action="Index">
-                <i class="fa-solid fa-book"></i> Policies &amp; procedures
-            </a>
+            @* docs/36 AI-7: GREL's policies and procedures, with the question box. 30 Nov 2026: only while the module is on
+               (System settings → Modules in use). *@
+            if ((await Auth.AuthorizeAsync(User, Policies.KnowledgePages)).Succeeded)
+            {
+                <a class="nav-link @Active("Knowledge")" asp-controller="Knowledge" asp-action="Index">
+                    <i class="fa-solid fa-book"></i> Policies &amp; procedures
+                </a>
+            }
             @* 17 Nov 2026: birthdays and work anniversaries *@
             <a class="nav-link @Active("Celebrations")" asp-controller="Celebrations" asp-action="Index">
                 <i class="fa-solid fa-cake-candles"></i> Celebrations
@@ -146,7 +150,7 @@
                 @* Vacancies and job adverts: one item, tabs switch between them (Views/Shared/_VacanciesAndAdvertsTabs.cshtml). *@
                 <a class="nav-link @Active("Vacancies", "Adverts")" asp-controller="@(canVacancies ? "Vacancies" : "Adverts")" asp-action="Index">
                     <i class="fa-solid fa-briefcase"></i> @(canVacancies && canAdverts ? "Vacancies & adverts" : canVacancies ? "Vacancies" : "Job adverts")
-                    @if (counts.OpenVacancies is int openCount)
+                    @if (counts.OpenVacancies is int openCount and > 0) @* UI clean-up (30 Nov 2026): no "0" badge *@
                     {
                         <span class="nav-count" title="Open vacancies">@openCount</span>
                     }

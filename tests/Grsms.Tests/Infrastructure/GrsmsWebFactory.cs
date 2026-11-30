@@ -49,6 +49,9 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
         // background job at the same time as the test. Automatic closing is tested directly instead.
         builder.UseSetting("Vacancies:AutoClose", "false");
         builder.UseSetting("Interviews:EnforceQuorum", "false"); // docs/35: tests that check quorum switch it on themselves
+        // 30 Nov 2026: both modules are off for GREL; on here so their own tests run (ModuleSwitchWebTests switches them off).
+        builder.UseSetting("Modules:KnowledgeBase", "true");
+        builder.UseSetting("Modules:ExecutiveDashboard", "true");
 
         builder.ConfigureTestServices(services =>
         {

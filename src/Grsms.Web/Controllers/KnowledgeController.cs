@@ -13,7 +13,7 @@ namespace Grsms.Web.Controllers;
 [Authorize]
 public class KnowledgeController(KnowledgeBaseService knowledge) : AppController
 {
-    [Authorize(Policy = Policies.Staff)]
+    [Authorize(Policy = Policies.KnowledgePages)]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewBag.AnswersOn = knowledge.AnswersOn;
@@ -23,7 +23,7 @@ public class KnowledgeController(KnowledgeBaseService knowledge) : AppController
 
     /// <summary>A question; the answer is shown on the library page (POST, so the question isn't kept in browser history or logs).</summary>
     [HttpPost]
-    [Authorize(Policy = Policies.Staff)]
+    [Authorize(Policy = Policies.KnowledgePages)]
     public async Task<IActionResult> Ask(string? question, CancellationToken ct)
     {
         ViewBag.Answer = await knowledge.AskAsync(question, ct);
@@ -32,7 +32,7 @@ public class KnowledgeController(KnowledgeBaseService knowledge) : AppController
         return View(nameof(Index), await knowledge.ListAsync(ct));
     }
 
-    [Authorize(Policy = Policies.Staff)]
+    [Authorize(Policy = Policies.KnowledgePages)]
     public async Task<IActionResult> Document(int id, CancellationToken ct)
     {
         var d = await knowledge.GetAsync(id, ct);

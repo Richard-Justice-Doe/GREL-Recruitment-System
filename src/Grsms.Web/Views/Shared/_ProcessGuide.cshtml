@@ -89,20 +89,25 @@
             }
         </div>
 
-        @if (!Model.Finished && !Model.Stopped)
+        @* UI clean-up (30 Nov 2026): the page's own "Your next step" (ViewData["NextStep"], set by the record page) is shown here,
+           inside the guide, instead of as a separate banner above it; the owner and waiting time are not repeated. *@
+        @if (ViewData["NextStep"] is ValueTuple<bool, string, string, string> { Item1: true } mine)
         {
-            @* G1: who to chase, and what happens once this step is done. *@
-            <div class="pg-followup mt-3">
-                <i class="fa-solid fa-user-clock" aria-hidden="true"></i>
-                <div>
-                    <div><span class="fw-semibold">To move this along, follow up with:</span> @Model.Owner@if (Model.OwnerNames.Count > 0) { <text> (@string.Join(", ", Model.OwnerNames.Take(4))@(Model.OwnerNames.Count > 4 ? $" +{Model.OwnerNames.Count - 4}" : ""))</text> }
-                        · <span class="text-body-secondary">@(Model.NextApprover is not null ? "pending approval" : "action pending")@(pending is null ? "" : $" for {pending}")</span></div>
-                    @if (Model.AfterThis is { } after)
-                    {
-                        <div class="small text-body-secondary">Once done, the next step is <strong>@after</strong>.</div>
-                    }
+            <div class="pg-yours mt-3" role="status">
+                <i class="fa-solid fa-hand-point-right" aria-hidden="true"></i>
+                <div class="flex-grow-1">
+                    <strong>Your next step: @mine.Item2</strong>
+                    @if (mine.Item3 is not null) { <span class="d-block small">@mine.Item3</span> }
                 </div>
+                @if (mine.Item4 is not null)
+                {
+                    <a href="#@mine.Item4" class="btn btn-sm btn-outline-primary next-step-button">Go <i class="fa-solid fa-arrow-down ms-1" aria-hidden="true"></i></a>
+                }
             </div>
+        }
+        @if (!Model.Finished && !Model.Stopped && Model.AfterThis is { } after)
+        {
+            <div class="small text-body-secondary mt-2">Once done, the next step is <strong>@after</strong>.</div>
         }
         @if (Model.LastAction is { } last)
         {

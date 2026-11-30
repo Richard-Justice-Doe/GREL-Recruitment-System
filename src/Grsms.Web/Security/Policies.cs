@@ -1,3 +1,4 @@
+using Grsms.Domain.Settings;
 using Grsms.Application.Common.Interfaces;
 using Grsms.Domain.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -68,6 +69,8 @@ public static class Policies
     public const string ExecutiveDashboard = nameof(ExecutiveDashboard); // docs/36 AI-3
     public const string Grades = nameof(Grades);
     public const string KnowledgeBase = nameof(KnowledgeBase); // docs/36 AI-7
+    /// <summary>30 Nov 2026: the staff pages of Policies & procedures (staff, and the module switched on).</summary>
+    public const string KnowledgePages = nameof(KnowledgePages);
     /// <summary>Open the Reports (Phase 11). HODs see only their own departments (decided by ReportService).</summary>
     public const string Reports = nameof(Reports);
 
@@ -90,6 +93,7 @@ public static class Policies
     public static AuthorizationBuilder AddGrsmsPolicies(this AuthorizationBuilder builder)
     {
         builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+        builder.Services.AddSingleton<IAuthorizationHandler, ModuleOnHandler>();
         return builder
             .AddPermissionPolicy(MasterData, Permissions.ManageMasterData)
             .AddPermissionPolicy(UserAdmin, Permissions.ManageUsers)
@@ -111,24 +115,46 @@ public static class Policies
             .AddPermissionPolicy(CompleteOnboarding, Permissions.CompleteOnboarding)
             .AddPermissionPolicy(DecideProbation, Permissions.DecideProbation)
             .AddPermissionPolicy(Employees, Permissions.ViewEmployees)
-            .AddPermissionPolicy(ExecutiveDashboard, Permissions.ViewExecutiveDashboard)
+            .AddPermissionPolicy(ExecutiveDashboard, Permissions.ViewExecutiveDashboard, SettingCatalogue.ExecutiveModule)
             .AddPermissionPolicy(ManageEmployees, Permissions.ManageEmployees)
             .AddPermissionPolicy(Grades, Permissions.ManageGrades)
-            .AddPermissionPolicy(KnowledgeBase, Permissions.ManageKnowledge)
+            .AddPermissionPolicy(KnowledgeBase, Permissions.ManageKnowledge, SettingCatalogue.KnowledgeModule)
             .AddPermissionPolicy(Reports, Permissions.ViewReports)
             .AddPermissionPolicy(RolesAndPermissions, Permissions.ManagePermissions)
             .AddPermissionPolicy(SystemSettings, Permissions.ViewSystemSettings)
             .AddPermissionPolicy(ManageSystemSettings, Permissions.ManageSystemSettings)
             .AddPermissionPolicy(Backups, Permissions.ManageBackups)
             .AddPermissionPolicy(AtsConfiguration, Permissions.ConfigureAts)
-            // Staff = signed in with any role other than Candidate (built-in or custom).
-            .AddPolicy(Staff, p => p.RequireAuthenticatedUser().RequireAssertion(c =>
-                !c.User.IsInRole(Roles.Candidate) &&
-                c.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any()));
+            // 30 Nov 2026: the staff pages of Policies & procedures, only while the module is switched on.
+            .AddPolicy(KnowledgePages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
+                .AddRequirements(new ModuleOnRequirement(SettingCatalogue.KnowledgeModule)))
+            .AddPolicy(Staff, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff));
     }
 
-    private static AuthorizationBuilder AddPermissionPolicy(this AuthorizationBuilder builder, string policy, string permission) =>
-        builder.AddPolicy(policy, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(permission)));
+    /// <summary>Staff = signed in with any role other than Candidate (built-in or custom).</summary>
+    private static bool IsStaff(AuthorizationHandlerContext c) =>
+        !c.User.IsInRole(Roles.Candidate) && c.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any();
+
+    /// <param name="module">30 Nov 2026: a "Modules in use" switch (SettingCatalogue) that must also be on, or null.</param>
+    private static AuthorizationBuilder AddPermissionPolicy(this AuthorizationBuilder builder, string policy, string permission, string? module = null) =>
+        builder.AddPolicy(policy, p =>
+        {
+            p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(permission));
+            if (module is not null) p.AddRequirements(new ModuleOnRequirement(module));
+        });
+}
+
+/// <summary>30 Nov 2026 (UI clean-up): "this module is switched on" (System settings → Modules in use).</summary>
+public sealed record ModuleOnRequirement(string SettingKey) : IAuthorizationRequirement;
+
+/// <summary>Succeeds while the module's switch is on. Off: the page refuses and every link checked with the policy is hidden.</summary>
+public sealed class ModuleOnHandler(Application.Settings.ISettingsStore settings) : AuthorizationHandler<ModuleOnRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ModuleOnRequirement requirement)
+    {
+        if (settings.GetBool(requirement.SettingKey)) context.Succeed(requirement);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Phase 14: "the user must hold this permission".</summary>

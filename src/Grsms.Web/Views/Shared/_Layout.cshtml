@@ -46,7 +46,9 @@
             <button type="button" class="icon-btn d-lg-none" data-sidebar-toggle aria-label="Open menu">
                 <i class="fa-solid fa-bars"></i>
             </button>
-            <h1 class="page-title text-truncate">@ViewData["Title"]</h1>
+            @* UI clean-up (30 Nov 2026): the page title is the heading on the page itself; the top bar repeats it only on phones,
+               where it stays in view while scrolling. Not a heading, so each page has one h1. *@
+            <span class="page-title text-truncate d-lg-none" aria-hidden="true">@ViewData["Title"]</span>
 
             @if (searchRequests || searchVacancies)
             {

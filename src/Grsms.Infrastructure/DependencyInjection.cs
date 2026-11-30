@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Notifications.INotificationCenter, Notifications.NotificationCenter>();
         services.Configure<Notifications.SmsOptions>(config.GetSection("Sms"));
         services.AddScoped<Application.Notifications.ISmsSender, Notifications.SmsSender>();
+        services.AddSingleton<Application.Settings.IEmployeeApiClient, EmployeeApi.EmployeeApiClient>(); // Administration → Employee API
 
         // Phase 2: recruitment requests, reference numbers, file storage
         services.AddScoped<IRecruitmentRequestRepository, RecruitmentRequestRepository>();

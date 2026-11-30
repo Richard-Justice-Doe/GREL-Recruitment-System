@@ -98,6 +98,11 @@ public static class SettingCatalogue
     public const string CelebrationMessages = "Celebrations:Messages";
     public const string CelebrationFromHourGmt = "Celebrations:FromHourGmt";
 
+    // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
+    public const string EmployeeApiGroup = "Employee API";
+    public const string EmployeeApiUrl = "EmployeeApi:Url";
+    public const string EmployeeApiTimeoutSeconds = "EmployeeApi:TimeoutSeconds";
+
     public const string AiService = "AI service";
     public const string AiFeaturesGroup = "AI features";
     public const string AiEnabled = "Ai:Enabled";
@@ -121,7 +126,7 @@ public static class SettingCatalogue
         Ai.AiFeature.InterviewSummary, Ai.AiFeature.CvSummary, Ai.AiFeature.CvReading, Ai.AiFeature.OnboardingAssistant, Ai.AiFeature.KnowledgeAnswer, Ai.AiFeature.DocumentCheck, Ai.AiFeature.ProbationPlan];
 
     /// <summary>Groups shown on their own page rather than on the System settings screen.</summary>
-    public static readonly IReadOnlySet<string> OwnPageGroups = new HashSet<string> { Letters, LetterSignatureGroup, AiService, AiFeaturesGroup, CelebrationsGroup };
+    public static readonly IReadOnlySet<string> OwnPageGroups = new HashSet<string> { Letters, LetterSignatureGroup, AiService, AiFeaturesGroup, CelebrationsGroup, EmployeeApiGroup };
 
     public static readonly IReadOnlyList<SettingDefinition> All =
     [
@@ -197,6 +202,9 @@ public static class SettingCatalogue
         new(CelebrationDepartmentOnly, CelebrationsGroup, "Department only", "Announce a celebration to the person's own department only (off: the whole company).", SettingKind.Switch, "false"),
         new(CelebrationMessages, CelebrationsGroup, "Colleagues can leave messages", "Short messages under each celebration (HR can hide any message).", SettingKind.Switch, "true"),
         new(CelebrationFromHourGmt, CelebrationsGroup, "Send from (hour, GMT)", "The hour of the morning the announcements go out.", SettingKind.Number, "7", Min: 0, Max: 23),
+        new(EmployeeApiUrl, EmployeeApiGroup, "Employee list URL", "The full address (http:// or https://) that returns the employee list as JSON, e.g. https://hr.grel.example/api/employees.",
+            SettingKind.Text, MaxLength: 500),
+        new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),
         new(AiProviderKey, AiService, "Provider", "Anthropic (Claude), OpenAI, Azure OpenAI or Google Gemini.", SettingKind.Text, "Anthropic", MaxLength: 30),
         new(AiApiKey, AiService, "API key", "The provider's key. Stored encrypted; never shown again.", SettingKind.Secret, MaxLength: 500),

@@ -34,6 +34,7 @@ public class AdministrationController(IAuthorizationService auth) : AppControlle
         (Policies.SystemSettings, new("System", "Email templates", "The wording of the emails candidates receive.", "fa-envelope", "EmailTemplates", "Index")),
         (Policies.SystemSettings, new("System", "Letterhead & signature", "Address, contacts and signatory on the offer and appointment letters.", "fa-file-signature", "LetterSettings", "Index")),
         (Policies.SystemSettings, new("System", "AI settings & usage", "AI provider, key, budget, feature switches and usage.", "fa-wand-magic-sparkles", "AiSettings", "Index")), // docs/36
+        (Policies.SystemSettings, new("System", "Employee API", "Connect to GREL's employee API and pull the employee list.", "fa-plug", "EmployeeApi", "Index")), // 30 Nov 2026
         (Policies.Backups, new("System", "Backups", "See, start and download backups.", "fa-box-archive", "Backups", "Index")),
         (Policies.AuditTrail, new("Audit", "Audit monitor", "Sign-in problems and configuration changes at a glance.", "fa-shield-heart", "AuditMonitor", "Index")),
         (Policies.AuditTrail, new("Audit", "Audit trail", "Every change and sign-in recorded by the system.", "fa-clock-rotate-left", "AuditLogs", "Index")),

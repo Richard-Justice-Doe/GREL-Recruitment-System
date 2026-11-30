@@ -1,0 +1,107 @@
+@* 30 November 2026: Administration → Employee API (pull the employee list from GREL's employee API; preview only). *@
+@using Grsms.Application.Settings
+@using Grsms.Domain.Settings
+@model IReadOnlyList<SettingRowDto>
+@{
+    ViewData["Title"] = "Employee API";
+    var canManage = ViewBag.CanManage == true;
+    var result = ViewBag.Result as EmployeeApiResult;
+    var urlSet = Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiUrl && r.HasValue);
+}
+
+<div class="page-header">
+    <div>
+        <h1>Employee API</h1>
+        <p>Pull the employee list from GREL's employee API and look at it here. This is a <strong>preview</strong>: nothing is saved in GRSMS.</p>
+    </div>
+</div>
+
+@if (!canManage)
+{
+    <div class="alert alert-secondary small"><i class="fa-solid fa-eye me-1"></i><strong>Read-only.</strong> Only a Super Admin can change the API address. You can still pull the list.</div>
+}
+
+<div class="card glass mb-3">
+    <div class="card-body p-4">
+        <h2 class="h6 text-uppercase text-body-secondary mb-3">Connection</h2>
+        <form asp-action="Save" method="post">
+            <fieldset disabled="@(!canManage)">
+                @foreach (var r in Model)
+                {
+                    var d = r.Definition;
+                    var id = "f-" + d.Key.Replace(':', '-');
+                    <div class="mb-3">
+                        <label class="form-label" for="@id">@d.Label</label>
+                        <input id="@id" name="@d.Key" type="@(d.Kind == SettingKind.Number ? "number" : "text")" class="form-control"
+                               maxlength="@d.MaxLength" value="@r.Value" />
+                        <div class="form-text">@d.Help</div>
+                    </div>
+                }
+            </fieldset>
+            @if (canManage)
+            {
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Save</button>
+            }
+        </form>
+        <hr />
+        <form asp-action="Pull" method="post">
+            <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
+            @if (!urlSet)
+            {
+                <span class="small text-body-secondary ms-2">Save the URL first.</span>
+            }
+        </form>
+    </div>
+</div>
+
+@if (result is not null)
+{
+    if (!result.Succeeded)
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>@result.Error
+            @if (result.StatusCode is not null) { <span class="small">(HTTP @result.StatusCode)</span> }
+        </div>
+    }
+    else
+    {
+        <div class="card glass">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-0">Employees returned: @result.TotalRows</h2>
+                    <span class="small text-body-secondary">HTTP @result.StatusCode · @result.ElapsedMs ms</span>
+                </div>
+                @if (result.TotalRows > result.Rows.Count)
+                {
+                    <div class="alert alert-warning small">Showing the first @result.Rows.Count of @result.TotalRows.</div>
+                }
+                @if (result.Rows.Count == 0)
+                {
+                    <p class="text-body-secondary mb-0">The API answered, but the list is empty.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    @foreach (var c in result.Columns) { <th scope="col">@c</th> }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < result.Rows.Count; i++)
+                                {
+                                    <tr>
+                                        <td class="text-body-secondary">@(i + 1)</td>
+                                        @foreach (var cell in result.Rows[i]) { <td>@cell</td> }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}

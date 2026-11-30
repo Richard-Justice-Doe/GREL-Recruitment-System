@@ -62,7 +62,7 @@
         <div class="table-responsive">
             @if (myTasks is not null)
             {
-                <table class="table table-hover">
+                <table class="table table-stack table-hover">
                     <thead><tr><th>Task</th><th>Team</th><th>New employee</th><th>Due</th><th>Starts</th></tr></thead>
                     <tbody>
                     @if (myTasks.Count == 0)
@@ -84,7 +84,7 @@
             }
             else if (toStart is not null)
             {
-                <table class="table table-hover">
+                <table class="table table-stack table-hover">
                     <thead><tr><th>New employee</th><th>Job</th><th>Department</th><th>Start date (offer)</th><th>Accepted</th><th></th></tr></thead>
                     <tbody>
                     @if (toStart.Count == 0)
@@ -107,7 +107,7 @@
             }
             else
             {
-                <table class="table table-hover">
+                <table class="table table-stack table-hover">
                     <thead><tr><th>Reference</th><th>New employee</th><th class="d-none d-md-table-cell">Department</th><th>Starts</th><th>Documents</th><th class="d-none d-lg-table-cell">Letter</th><th class="d-none d-lg-table-cell">Checklist</th><th>Status</th></tr></thead>
                     <tbody>
                     @if (Model.Count == 0)

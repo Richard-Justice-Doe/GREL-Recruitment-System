@@ -366,3 +366,46 @@
     var timer;
     window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(fit, 150); });
 })();
+
+// UI clean-up batch 4 (30 Nov 2026): phones.
+//   a) <table class="table-stack">: each cell gets its column heading as data-label, so on a phone (site.css) every row
+//      shows as a card: the first cell as its title, the others as "Heading  value" lines. Wider screens keep the table.
+//   b) <form class="filter-bar">: on a phone the fields fold behind a "Filters" button that says how many are in use;
+//      a list arrives with its filters shown only while they are being used.
+(function () {
+    "use strict";
+
+    document.querySelectorAll("table.table-stack").forEach(function (table) {
+        var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent.trim(); });
+        table.querySelectorAll("tbody tr").forEach(function (tr) {
+            var col = 0;
+            Array.prototype.forEach.call(tr.children, function (td) {
+                if (!td.hasAttribute("data-label")) td.setAttribute("data-label", heads[col] || "");
+                col += td.colSpan || 1;
+            });
+        });
+    });
+
+    document.querySelectorAll("form.filter-bar").forEach(function (form, i) {
+        var body = form.querySelector(":scope > .card-body");
+        if (!body) return;
+        var used = Array.prototype.filter.call(form.querySelectorAll("input:not([type=hidden]):not([type=submit]), select"), function (f) {
+            if (f.type === "checkbox" || f.type === "radio") return f.checked;
+            if (f.tagName === "SELECT") return f.selectedIndex > 0;
+            return f.value.trim() !== "";
+        }).length;
+        body.id = body.id || "filter-fields-" + i;
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-outline-secondary btn-sm filter-toggle";
+        button.setAttribute("aria-controls", body.id);
+        button.setAttribute("aria-expanded", "false");
+        button.innerHTML = '<i class="fa-solid fa-sliders me-1" aria-hidden="true"></i>Filters' + (used ? ' <span class="badge text-bg-primary ms-1">' + used + "</span>" : "");
+        form.insertBefore(button, body);
+        form.classList.add("is-foldable");
+        button.addEventListener("click", function () {
+            var open = form.classList.toggle("is-open");
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+})();

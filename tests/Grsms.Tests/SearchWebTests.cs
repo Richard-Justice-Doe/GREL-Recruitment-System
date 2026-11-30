@@ -57,8 +57,13 @@ public class SearchWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebFac
         Assert.Contains("Kwabena Searchable", await hr.GetStringAsync("/Search?q=4242"));
 
         // Batch 3: every list has the same filter card (and PrimaryActionCheck keeps its Filter button outline).
+        // Batch 4: on a phone the filters fold and the table becomes cards (js/site.js + site.css, keyed on these classes).
         foreach (var list in new[] { "/RecruitmentRequests", "/Vacancies", "/Applications", "/Employees", "/Probation", "/TalentPool", "/PersonnelFiles" })
-            Assert.Contains("filter-bar", await hr.GetStringAsync(list));
+        {
+            var html = await hr.GetStringAsync(list);
+            Assert.Contains("filter-bar", html);
+            if (list != "/Employees" && list != "/TalentPool") Assert.Contains("table-stack", html); // these two open as cards already
+        }
         Assert.Contains("Nothing matches", await hr.GetStringAsync("/Search?q=zzqqxx"));
 
         // An employee may open (their own) recruitment requests, not the employee list: the employee is not found.

@@ -4,6 +4,22 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 30 November 2026: Interface clean-up, batch 4 of 4 (phones)
+
+**What changed**
+* **Lists become cards on phones** (screens under 576px). Tables marked `table-stack` show each row as a card. The first cell is the card's title, and every other value sits beside its column name. `js/site.js` copies the column headings onto the cells, so views don't need hand-written `data-label`s (the two that have them keep them).
+  * **Lists covered:** requests, vacancies (both tables), applications, interviews, onboarding (3 tables), probation, users, adverts, hiring cases and personnel files. The employees list view and the talent pool are also covered when they show a table.
+  * **Not covered:** the hiring ranking table, which starts with a tick-box column, stays a table.
+  * The older `table-stack` CSS from Usability U2 is merged into the new block.
+* **Filters fold on phones.** Every `.filter-bar` folds behind a *Filters* button, with a badge showing how many filters are in use. Desktop is unchanged.
+* **Nothing wider than the screen.** Section tab rows scroll sideways within themselves, and long page titles and codes wrap.
+
+**Checked:** 366/366 tests; the list test now also checks the card-table class.
+
+**Not tested here:** a real browser at 390px. The local Docker app was paused and still on the old build, so there were no screenshots. Before release, rebuild (`docker compose up -d --build`) and check the lists, the Filters button and the record pages on a phone.
+
+---
+
 ## 30 November 2026: Interface clean-up, batch 3 of 4 (consistency)
 
 **What changed**

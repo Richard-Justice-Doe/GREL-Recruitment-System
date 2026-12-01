@@ -64,8 +64,11 @@ public class ModuleSwitchWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
         Assert.DoesNotContain("href=\"/Separations\"", home);
         foreach (var path in new[] { "/Knowledge", "/Executive", "/KnowledgeAdmin", "/Movements", "/Team", "/Separations", "/Leave/Mine", "/Leave", "/LeaveSetup" })
             Assert.Contains("/Account/AccessDenied", (await hrm.GetAsync(path)).Headers.Location!.ToString());
-        // The switches are on the System settings page (Super Admin), off by default.
-        Assert.All(SettingCatalogue.All.Where(s => s.Group == SettingCatalogue.ModulesGroup), s => Assert.Equal("false", s.Default));
+        // The switches are on the System settings page (Super Admin), off by default. The one exception: Background checks, an existing
+        // function GREL already uses (1 Dec 2026), which stays on until the Super Admin turns it off.
+        Assert.All(SettingCatalogue.All.Where(s => s.Group == SettingCatalogue.ModulesGroup && s.Key != SettingCatalogue.BackgroundChecksModule),
+            s => Assert.Equal("false", s.Default));
+        Assert.Equal("true", SettingCatalogue.Find(SettingCatalogue.BackgroundChecksModule)!.Default);
 
         await SwitchAsync(on: true);
         home = await hrm.GetStringAsync("/");

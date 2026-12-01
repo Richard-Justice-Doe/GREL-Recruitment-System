@@ -518,7 +518,9 @@ public class OnboardingService(
         // Phase 20: what HR marks done is verified at once; what anyone else marks done waits for HR to verify it.
         (t.VerifiedAt, t.VerifiedByUserId) = status != OnboardingTaskStatus.Open && MayManage ? (now, MyId) : ((DateTime?)null, (string?)null);
         // The record's Version is deliberately not changed, so two people ticking different items at once both succeed.
-        return await SaveAsync(ct);
+        var saved = await SaveAsync(ct);
+        if (saved.Succeeded) await TryAutoCloseInductionAsync(o.Id, ct); // 1 Dec 2026: the last task done = induction closed
+        return saved;
     }
 
     /// <summary>Phase 20: HR confirms that a task someone else marked done (or not needed) really is.</summary>
@@ -531,7 +533,9 @@ public class OnboardingService(
         if (t.Status == OnboardingTaskStatus.Open) return Result.Failure("The task is still to do.");
         if (t.VerifiedAt is not null) return Result.Failure("This task has already been verified.");
         (t.VerifiedAt, t.VerifiedByUserId) = (DateTime.UtcNow, MyId);
-        return await SaveAsync(ct);
+        var saved = await SaveAsync(ct);
+        if (saved.Succeeded) await TryAutoCloseInductionAsync(o.Id, ct); // 1 Dec 2026: the last verification = induction closed
+        return saved;
     }
 
     /// <summary>HR gives a task to someone else and/or changes its due date. The new owner is emailed.</summary>
@@ -734,10 +738,41 @@ public class OnboardingService(
         var o = await onboardings.GetByIdAsync(id, ct);
         if (o is null || o.EmployeeUserId == MyId) return Result.Failure("Onboarding not found.");
         if (InductionProblem(o, await tasks.ListAsync(t => t.OnboardingRecordId == o.Id, ct)) is { } problem) return Result.Failure(problem);
+        return await CloseInductionAsync(o, MyId, scope.UserName, null, ct);
+    }
 
+    private bool AutoAdvanceOn => settings.GetBool(Domain.Settings.SettingCatalogue.AutoAdvanceModule);
+
+    /// <summary>
+    /// 1 Dec 2026 ("Move stages on automatically"): every induction task is done or not needed and verified, and the start date has
+    /// come, so the induction closes by itself. Returns true when it did.
+    /// </summary>
+    private async Task<bool> TryAutoCloseInductionAsync(int onboardingId, CancellationToken ct)
+    {
+        if (!AutoAdvanceOn) return false;
+        var o = await onboardings.GetByIdAsync(onboardingId, ct);
+        if (o is null || o.Status != OnboardingStatus.AwaitingDepartmentalInduction) return false;
+        if (InductionProblem(o, await tasks.ListAsync(t => t.OnboardingRecordId == o.Id, ct)) is not null) return false;
+        // The history needs a real user (as OnboardingProgressService does): the person who started the onboarding, shown as "GRSMS".
+        return (await CloseInductionAsync(o, o.CreatedByUserId, "GRSMS", "Closed automatically: every induction task was verified and the start date had come.", ct)).Succeeded;
+    }
+
+    /// <summary>The hourly catch-up: inductions whose last task was verified before the start date close on that date.</summary>
+    public async Task<int> RunAutoCloseInductionsAsync(CancellationToken ct = default)
+    {
+        if (!AutoAdvanceOn) return 0;
+        var waiting = await onboardings.ListAsync(o => o.Status == OnboardingStatus.AwaitingDepartmentalInduction, ct);
+        var done = 0;
+        foreach (var id in waiting.Select(o => o.Id).ToList())
+            if (await TryAutoCloseInductionAsync(id, ct)) done++;
+        return done;
+    }
+
+    private async Task<Result> CloseInductionAsync(OnboardingRecord o, string actorId, string actorName, string? comments, CancellationToken ct)
+    {
         var now = DateTime.UtcNow;
         o.CompletedAt = now;
-        o.RecordStep(OnboardingAction.InductionCompleted, OnboardingStatus.Completed, MyId, scope.UserName, null, now);
+        o.RecordStep(OnboardingAction.InductionCompleted, OnboardingStatus.Completed, actorId, actorName, comments, now);
         var saved = await SaveAsync(ct);
         if (!saved.Succeeded) return saved;
         await personnelFiles.OpenForOnboardingAsync(o, ct);

@@ -81,6 +81,17 @@ Every function GREL does not use, and **every new function**, has a switch here.
 | Applicants can undo a withdrawal | a withdrawal is final; there is no *Undo my withdrawal* button |
 | Leave | My leave, Leave and Leave setup are hidden and nobody can apply or approve; requests and balances are kept |
 | Separations | no menu link, Home tasks, *Leaving GREL?* card on My profile or section on employee records, and nobody can record or approve one. Separations already approved still complete on their date. |
+| Move stages on automatically | someone presses the button at each step. **On:** a stage moves to the next by itself once everything it needs is in (below). |
+
+**Move stages on automatically** (1 December 2026). When it is on:
+
+| Stage | Moves on by itself when | Recorded as |
+|---|---|---|
+| Shortlisting | the recruiter recommends *shortlist* and the Head of Department agrees. The applicant gets the usual *shortlisted* email. | *Shortlisted* by **System** |
+| Interview scores | every panel member who took part has submitted a scorecard (every criterion rated, concerns given when not recommending), and quorum is met when the session requires it. The panel, HOD and the vacancy's Recruitment Officer get the usual emails, and hiring can start. | *Validated automatically* |
+| Induction | every induction task is done or not needed and verified, and the start date has come | *Induction completed* by **GRSMS** |
+
+What stays with people: rejections (*do not shortlist*, *not successful*), a disagreement between the recruiter and the HOD (the HR Manager override), the decision to proceed to hiring, and activation (it needs the staff number from payroll). A session that misses quorum keeps waiting for the Recruitment Officer, who reschedules or records attendance. Steps that were already complete when the switch was turned on are picked up within the hour.
 
 ---
 

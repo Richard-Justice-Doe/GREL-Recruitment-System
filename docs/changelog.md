@@ -4,6 +4,18 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 1 December 2026: Stages move on automatically
+
+**What changed:** a new Super Admin switch, **Move stages on automatically** (Modules in use, off by default). When it is on: an application is shortlisted as soon as the HOD agrees with the recruiter's *shortlist*; interview scores are validated as soon as every panel member who took part has submitted and quorum is met; an induction closes as soon as every task is verified and the start date has come. An hourly catch-up moves anything already complete. Rejections, disagreements, the hiring decision and activation stay manual. See [23 System settings](23-system-settings.md#1-system-settings).
+
+**Files:** `SettingCatalogue` (`Modules:AutoAdvance`), `ShortlistingService` (HOD review + `RunAutoShortlistAsync`), `InterviewService` (`TryAutoValidateAsync`, `RunAutoValidationAsync`; validation split into `CompleteValidationAsync`), `OnboardingService` (`TryAutoCloseInductionAsync`, `RunAutoCloseInductionsAsync`), `ScheduledJobsWorker`.
+
+**Checked:** three new tests (shortlisting, interview with and without quorum, induction); the existing tests keep the switch off and still pass. No database change.
+
+Also: the careers page now tells a candidate who withdrew that they can open the application to undo it (it said "You have applied"), and a web test covers withdraw → undo through the real pages.
+
+---
+
 ## 1 December 2026: Leave management (Phase 30)
 
 **What changed:** leave requests (line manager → HR), balances per year (annual leave by grade, carry-forward), public holidays, "who's away", HR recording, recall and balance adjustments, reminders, and a balances CSV. See [45 Leave](45-leave.md). Behind the Super Admin switch **Leave**, off by default. Approval route, working week and annual leave by grade were chosen by the user on 1 Dec 2026.

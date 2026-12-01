@@ -209,6 +209,34 @@ public class OnboardingServiceTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task With_stages_moving_on_automatically_the_last_induction_task_closes_the_induction_from_the_start_date()
+    {
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.AutoAdvanceModule] = "true" });
+
+        var (id, _) = await SubmittedAsync(Today);
+        await VerifyAllAsync(id);
+        AsRecruiter();
+        Assert.True((await Run(s => s.ActivateAsync(id, "GREL-0458", areas: [InductionArea.Security]))).Succeeded);
+        var open = (await TasksAsync(id)).Where(t => t.Status == OnboardingTaskStatus.Open).ToList();
+        Assert.True(open.Count > 1);
+        foreach (var t in open.SkipLast(1))
+            Assert.True((await Run(s => s.UpdateTaskAsync(t.Id, OnboardingTaskStatus.Done, null))).Succeeded);
+        Assert.Equal(OnboardingStatus.AwaitingDepartmentalInduction, (await RecordAsync(id)).Status); // one still to do
+
+        // The last one (ticked by HR, so verified at once) closes the induction with no one pressing the button.
+        Assert.True((await Run(s => s.UpdateTaskAsync(open[^1].Id, OnboardingTaskStatus.Done, null))).Succeeded);
+        var done = await RecordAsync(id);
+        Assert.Equal(OnboardingStatus.Completed, done.Status);
+        Assert.NotNull(done.CompletedAt);
+        var last = (await Run(s => s.GetAsync(id)))!.History.Last();
+        Assert.Equal((OnboardingAction.InductionCompleted, "GRSMS"), (last.Action, last.ActorName));
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: hod@grel.test") && m.Contains("completed"));
+        Assert.Equal(0, await Run(s => s.RunAutoCloseInductionsAsync()));
+    }
+
+    [Fact]
     public async Task The_hr_manager_only_views_and_the_ro_can_ask_for_a_correction()
     {
         var (id, app) = await SubmittedAsync();

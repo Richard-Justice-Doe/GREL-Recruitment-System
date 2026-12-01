@@ -111,6 +111,24 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
 
             try
             {
+                // 1 Dec 2026 (Modules in use → "Move stages on automatically", off by default): stages whose requirements are all met move
+                // on (shortlisting agreed by the HOD, interview scores all in, inductions finished on or after the start date).
+                using var scope = scopes.CreateScope();
+                var sp = scope.ServiceProvider;
+                var shortlisted = await sp.GetRequiredService<Application.Shortlisting.ShortlistingService>().RunAutoShortlistAsync(stoppingToken);
+                var validated = await sp.GetRequiredService<Application.Interviews.InterviewService>().RunAutoValidationAsync(stoppingToken);
+                var inducted = await sp.GetRequiredService<Application.Onboarding.OnboardingService>().RunAutoCloseInductionsAsync(stoppingToken);
+                if (shortlisted + validated + inducted > 0)
+                    logger.LogInformation("Moved on automatically: {Shortlisted} shortlisted, {Validated} interview scores validated, {Inducted} inductions closed",
+                        shortlisted, validated, inducted);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Automatic stage moves failed; will retry in {Interval}", interval);
+            }
+
+            try
+            {
                 // 17 Nov 2026: the morning birthday and work-anniversary announcements (once a day, from HR's chosen hour).
                 using var scope = scopes.CreateScope();
                 var told = await scope.ServiceProvider.GetRequiredService<Application.Celebrations.CelebrationService>().RunMorningAsync(today, stoppingToken);

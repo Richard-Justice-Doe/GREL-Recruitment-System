@@ -248,6 +248,44 @@ public class ShortlistingServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task With_stages_moving_on_automatically_the_hods_agreement_shortlists_at_once()
+    {
+        var (_, advert) = await VacancyAsync();
+        var agreed = await ApplicantAsync(advert, "auto1@mail.test", EducationLevel.Hnd, 5, "Risk assessment", "NEBOSH IGC");
+        var refused = await ApplicantAsync(advert, "auto2@mail.test", EducationLevel.Hnd, 5, "Risk assessment", "NEBOSH IGC");
+        var before = await ApplicantAsync(advert, "auto3@mail.test", EducationLevel.Hnd, 5, "Risk assessment", "NEBOSH IGC");
+        AsRecruiter();
+        foreach (var id in new[] { agreed, refused, before })
+            Assert.True((await Run(x => x.RecommendAsync(id, ShortlistRecommendation.Shortlist, null))).Succeeded);
+
+        // Switch off (the default): the HOD's agreement waits for someone to press Shortlist, and the catch-up does nothing.
+        AsHod();
+        Assert.True((await Run(x => x.HodReviewAsync(before, ShortlistRecommendation.Shortlist, null))).Succeeded);
+        Assert.Equal(ApplicationStatus.UnderReview, (await Application(before)).Status);
+        Assert.Equal(0, await Run(x => x.RunAutoShortlistAsync()));
+
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.AutoAdvanceModule] = "true" });
+
+        // Switch on: agreement = shortlisted by the system, applicant emailed; a disagreement stays with people.
+        AsHod();
+        Assert.True((await Run(x => x.HodReviewAsync(agreed, ShortlistRecommendation.Shortlist, null))).Succeeded);
+        Assert.True((await Run(x => x.HodReviewAsync(refused, ShortlistRecommendation.DoNotShortlist, "Not yet experienced enough"))).Succeeded);
+        var a = await Scoped(sp => sp.GetRequiredService<ApplicationDbContext>().JobApplications.Include(x => x.Actions).SingleAsync(x => x.Id == agreed));
+        Assert.Equal(ApplicationStatus.Shortlisted, a.Status);
+        Assert.NotNull(a.ShortlistedAt);
+        Assert.Contains(a.Actions, x => x.Action == ApplicationAction.Shortlisted && x.ActorName == "System" && x.Comments!.Contains("automatically"));
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: auto1@mail.test") && m.Contains("shortlisted"));
+        Assert.Equal(ApplicationStatus.UnderReview, (await Application(refused)).Status);
+
+        // The hourly catch-up moves the one agreed while the switch was off.
+        Assert.Equal(1, await Run(x => x.RunAutoShortlistAsync()));
+        Assert.Equal(ApplicationStatus.Shortlisted, (await Application(before)).Status);
+        Assert.Equal(0, await Run(x => x.RunAutoShortlistAsync()));
+    }
+
+    [Fact]
     public async Task Without_the_hods_agreement_only_an_hr_manager_can_shortlist_with_a_reason()
     {
         var (_, advert) = await VacancyAsync();

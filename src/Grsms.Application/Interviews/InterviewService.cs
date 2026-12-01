@@ -459,7 +459,8 @@ public class InterviewService(
         InterviewWorkflow.RefreshValidationStatus(i, now);
         i.Version = Guid.NewGuid();
         var saved = await SaveAsync(ct);
-        if (saved.Succeeded && before != InterviewStatus.AwaitingValidation && i.Status == InterviewStatus.AwaitingValidation)
+        if (saved.Succeeded && before != InterviewStatus.AwaitingValidation && i.Status == InterviewStatus.AwaitingValidation &&
+            !await TryAutoValidateAsync(i, ct))
             await NotifyReadyForValidationAsync(i, ct);
         return saved;
     }
@@ -482,18 +483,51 @@ public class InterviewService(
             return Result.Failure($"Quorum was not met: the session needs {string.Join(", ", missing)} taking part. Check the attendance, or reschedule.");
         note = Clean(note);
         if (note?.Length > 2000) return Result.Failure("The note must be 2,000 characters or fewer.");
+        return await CompleteValidationAsync(i, MyId, scope.UserName, note, now, ct);
+    }
 
+    private bool AutoAdvanceOn => settings.GetBool(Domain.Settings.SettingCatalogue.AutoAdvanceModule);
+
+    /// <summary>
+    /// 1 Dec 2026 ("Move stages on automatically"): once every panel member who took part has submitted and quorum is met, the scores are
+    /// validated by the system, with no one pressing Validate. Returns true when it did. Every rule of <see cref="ValidateAsync"/> still applies
+    /// (all criteria rated and concerns given were already checked when each scorecard was submitted).
+    /// </summary>
+    private async Task<bool> TryAutoValidateAsync(Interview i, CancellationToken ct)
+    {
+        if (!AutoAdvanceOn || i.Status != InterviewStatus.AwaitingValidation) return false;
+        var now = DateTime.UtcNow;
+        var names = await users.GetDisplayNamesAsync(i.Panel.Select(p => p.UserId), ct);
+        if (ValidationProblem(i, now, names) is not null) return false;
+        if (i.QuorumRequired && (await QuorumProblemsAsync(i, onTheDay: true, ct)).Count > 0) return false;
+        return (await CompleteValidationAsync(i, null, "System", "Validated automatically: every scorecard was in and quorum was met.", now, ct)).Succeeded;
+    }
+
+    /// <summary>The hourly catch-up: sessions already waiting for validation that now qualify (e.g. when the switch was turned on later).</summary>
+    public async Task<int> RunAutoValidationAsync(CancellationToken ct = default)
+    {
+        if (!AutoAdvanceOn) return 0;
+        var waiting = await interviews.ListAsync(x => x.Status == InterviewStatus.AwaitingValidation, ct);
+        var done = 0;
+        foreach (var id in waiting.Select(x => x.Id).ToList())
+            if (await interviews.GetWithDetailsAsync(id, ct) is { } i && await TryAutoValidateAsync(i, ct)) done++;
+        return done;
+    }
+
+    private async Task<Result> CompleteValidationAsync(Interview i, string? actorId, string actorName, string? note, DateTime now, CancellationToken ct)
+    {
+        var automatic = actorId is null;
         i.Status = InterviewStatus.Completed;
         i.StatusReason = null;
         i.ValidatedAt = now;
-        i.ValidatedByUserId = MyId;
+        i.ValidatedByUserId = actorId;
         i.ValidationNote = note;
         i.Version = Guid.NewGuid();
         var app = (await applications.GetWithHistoryAsync(i.JobApplicationId, ct))!;
         var cards = i.Scorecards.Where(s => s.IsValid).ToList();
-        app.RecordStep(ApplicationAction.InterviewCompleted, app.Status, MyId, scope.UserName,
-            $"Round {i.Round}: {cards.Count} scorecard{(cards.Count == 1 ? "" : "s")} validated by {scope.UserName}" +
-            $", average {Math.Round(cards.Average(c => c.WeightedScore), 1).ToString(Gb)}/100{(note is null ? "" : $". {note}")}", now);
+        app.RecordStep(ApplicationAction.InterviewCompleted, app.Status, actorId, actorName,
+            $"Round {i.Round}: {cards.Count} scorecard{(cards.Count == 1 ? "" : "s")} validated {(automatic ? "automatically" : $"by {actorName}")}" +
+            $", average {Math.Round(cards.Average(c => c.WeightedScore), 1).ToString(Gb)}/100{(note is null || automatic ? "" : $". {note}")}", now);
 
         var saved = await SaveAsync(ct);
         if (saved.Succeeded)
@@ -502,7 +536,7 @@ public class InterviewService(
             foreach (var userId in i.Panel.Select(p => p.UserId).Concat(hods).Distinct())
                 await mailer.ToUserAsync(userId, $"Scores validated: {app.FullName}",
                     $"The scores of the {WorkflowMailer.Enc(EnumText.Label(i.Type).ToLowerInvariant())} with <b>{WorkflowMailer.Enc(app.FullName)}</b> " +
-                    $"(round {i.Round}) have been checked and validated by {WorkflowMailer.Enc(scope.UserName)}. They are now final.",
+                    $"(round {i.Round}) have been {(automatic ? "validated automatically, as every scorecard was in" : $"checked and validated by {WorkflowMailer.Enc(actorName)}")}. They are now final.",
                     links.Interview(i.Id), "See the results", ct);
 
             // Next step: hiring. The vacancy's Recruitment Officer (or every one, if the owner is not a Recruitment Officer)
@@ -580,7 +614,9 @@ public class InterviewService(
         MarkAttendance(member, attendance, attendance == PanelAttendance.NotRecorded ? null : note, now);
         InterviewWorkflow.RefreshValidationStatus(i, now);
         i.Version = Guid.NewGuid();
-        return await SaveAsync(ct);
+        var saved = await SaveAsync(ct);
+        if (saved.Succeeded) await TryAutoValidateAsync(i, ct); // 1 Dec 2026: the last missing member marked absent = ready
+        return saved;
     }
 
     /// <summary>How many sessions wait for the current user to validate (for the menu and the Interviews tab).</summary>

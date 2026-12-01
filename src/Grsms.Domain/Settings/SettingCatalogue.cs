@@ -110,6 +110,7 @@ public static class SettingCatalogue
     public const string UndoWithdrawalModule = "Modules:UndoWithdrawal";
     public const string SeparationsModule = "Modules:Separations";
     public const string LeaveModule = "Modules:Leave";
+    public const string AutoAdvanceModule = "Modules:AutoAdvance";
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -220,6 +221,10 @@ public static class SettingCatalogue
             SettingKind.Switch, "false"),
         new(LeaveModule, ModulesGroup, "Leave (requests, approvals, balances, calendar, public holidays)",
             "Off = My leave, Leave and Leave setup are hidden and nobody can apply or approve. The requests and balances are kept.", SettingKind.Switch, "false"),
+        new(AutoAdvanceModule, ModulesGroup, "Move stages on automatically",
+            "On = a stage moves to the next by itself once everything it needs is in: an application is shortlisted when the Head of Department agrees with the recruiter's \"shortlist\"; " +
+            "interview scores are validated when every panel member who took part has submitted (and quorum is met); an induction closes when every task is verified and the start date has come. " +
+            "Rejections, the hiring decision and activation stay with people. Off = someone presses the button at each step.", SettingKind.Switch, "false"),
 
         new(CelebrateBirthdays, CelebrationsGroup, "Celebrate birthdays", "Show today's and upcoming birthdays (day and month only, never the year or age).", SettingKind.Switch, "true"),
         new(CelebrateAnniversaries, CelebrationsGroup, "Celebrate work anniversaries", "Years of service from the date joined (1, 2, … with 5, 10, 15 … highlighted).", SettingKind.Switch, "true"),

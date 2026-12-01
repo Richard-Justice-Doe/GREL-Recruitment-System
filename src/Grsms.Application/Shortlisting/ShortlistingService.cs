@@ -34,7 +34,8 @@ public class ShortlistingService(
     AccessScope scope,
     WorkflowMailer mailer,
     IAppLinks links,
-    AtsService ats)
+    AtsService ats,
+    Settings.ISettingsStore settings)
 {
     private const string ConflictMessage = "Someone else updated this application at the same moment. Please reload the page and try again.";
 
@@ -171,7 +172,21 @@ public class ShortlistingService(
         a.HodRecommendedByUserId = MyId;
         a.HodRecommendedAt = now;
         a.RecordStep(ApplicationAction.HodReviewed, a.Status, MyId, scope.UserName, $"{EnumText.Label(view)}{(note is null ? "" : $": {note}")}", now);
-        return await SaveAsync(ct);
+
+        // 1 Dec 2026 (Modules in use → "Move stages on automatically"): the recruiter and the HOD both say "shortlist", so nothing is
+        // left to decide: the application is shortlisted at once, by the system, and the applicant is emailed as usual.
+        var auto = settings.GetBool(Domain.Settings.SettingCatalogue.AutoAdvanceModule) &&
+                   view == ShortlistRecommendation.Shortlist && a.RecruiterRecommendation == ShortlistRecommendation.Shortlist &&
+                   ApplicationWorkflow.CanShortlist(a.Status);
+        if (auto)
+        {
+            a.ShortlistedAt = now;
+            a.RecordStep(ApplicationAction.Shortlisted, ApplicationStatus.Shortlisted, null, "System",
+                "Moved on automatically: the Head of Department agreed with the recruiter's recommendation to shortlist.", now);
+        }
+        var saved = await SaveAsync(ct);
+        if (auto && saved.Succeeded) await EmailShortlistedAsync(a, ct);
+        return saved;
     }
 
     /// <summary>
@@ -204,10 +219,40 @@ public class ShortlistingService(
         a.ShortlistedAt = now;
         a.RecordStep(action, ApplicationStatus.Shortlisted, MyId, scope.UserName, comments, now);
         var saved = await SaveAsync(ct);
-        if (saved.Succeeded && await vacancies.GetByIdAsync(a.VacancyId, ct) is { } v)
+        if (saved.Succeeded) await EmailShortlistedAsync(a, ct);
+        return saved;
+    }
+
+    /// <summary>
+    /// 1 Dec 2026, the hourly catch-up of "Move stages on automatically": applications where the recruiter and the HOD already both
+    /// said "shortlist" (e.g. before the switch was turned on) are shortlisted. Returns how many.
+    /// </summary>
+    public async Task<int> RunAutoShortlistAsync(CancellationToken ct = default)
+    {
+        if (!settings.GetBool(Domain.Settings.SettingCatalogue.AutoAdvanceModule)) return 0;
+        var ready = await applications.ListAsync(a => a.Status == ApplicationStatus.UnderReview &&
+            a.RecruiterRecommendation == ShortlistRecommendation.Shortlist && a.HodRecommendation == ShortlistRecommendation.Shortlist, ct);
+        var done = 0;
+        foreach (var id in ready.Select(a => a.Id).ToList())
+        {
+            var a = await applications.GetWithHistoryAsync(id, ct);
+            if (a is null || a.Status != ApplicationStatus.UnderReview) continue;
+            var now = DateTime.UtcNow;
+            a.ShortlistedAt = now;
+            a.RecordStep(ApplicationAction.Shortlisted, ApplicationStatus.Shortlisted, null, "System",
+                "Moved on automatically: the Head of Department agreed with the recruiter's recommendation to shortlist.", now);
+            if (!(await SaveAsync(ct)).Succeeded) continue;
+            await EmailShortlistedAsync(a, ct);
+            done++;
+        }
+        return done;
+    }
+
+    private async Task EmailShortlistedAsync(JobApplication a, CancellationToken ct)
+    {
+        if (await vacancies.GetByIdAsync(a.VacancyId, ct) is { } v)
             await mailer.TemplateToUserAsync(a.ApplicantUserId, Domain.Settings.EmailTemplateCatalogue.Shortlisted,
                 new Dictionary<string, string?> { ["JobTitle"] = v.JobTitle }, links.MyApplication(a.Id), ct: ct);
-        return saved;
     }
 
     // ===================================================================== For the dashboard

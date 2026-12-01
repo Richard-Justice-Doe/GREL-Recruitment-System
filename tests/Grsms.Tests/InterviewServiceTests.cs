@@ -560,6 +560,43 @@ public class InterviewServiceTests : IAsyncLifetime
         Assert.Contains("an HR Manager", blocked.Errors[0]);
     }
 
+    [Fact]
+    public async Task With_stages_moving_on_automatically_the_last_scorecard_validates_the_scores_unless_quorum_is_missing()
+    {
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.AutoAdvanceModule] = "true" });
+
+        // Every panel member scores: the scores are validated by the system, the panel and HOD are told, hiring is opened.
+        var app = await ApplicationAsync(_candidate, "Ama");
+        var id = await ScheduledAsync(app); // panel: HOD, engineer, recruiter
+        Assert.True((await ScoreAsync(id, _engineer, 4)).Succeeded);
+        Assert.True((await ScoreAsync(id, _ro, 4)).Succeeded);
+        Assert.Equal(InterviewStatus.Scheduled, (await Db(db => db.Interviews.SingleAsync(i => i.Id == id))).Status);
+        Assert.True((await ScoreAsync(id, _hod, 5)).Succeeded);
+        var done = await Db(db => db.Interviews.SingleAsync(i => i.Id == id));
+        Assert.Equal((InterviewStatus.Completed, (string?)null), (done.Status, done.ValidatedByUserId));
+        Assert.NotNull(done.ValidatedAt);
+        var history = await Db(db => db.JobApplications.Include(a => a.Actions).SingleAsync(a => a.Id == app));
+        Assert.Contains(history.Actions, x => x.Action == ApplicationAction.InterviewCompleted && x.ActorName == "System" && x.Comments!.Contains("validated automatically"));
+        var mail = _db.SentEmails().Select(m => m.Replace("=\r\n", "")).ToList();
+        Assert.Contains(mail, m => m.Contains("To: eng@grel.test") && m.Contains("Scores validated")); // not the HOD: their own last scorecard triggered it
+        Assert.Contains(mail, m => m.Contains("To: ro@grel.test") && m.Contains("Ready for hiring"));
+        Assert.DoesNotContain(mail, m => m.Contains("Scores ready to validate"));
+
+        // With quorum and the HR Manager absent: nothing moves; the Recruitment Officer decides (reschedule).
+        await QuorumOnAsync();
+        var app2 = await ApplicationAsync(_candidate2, "Kofi");
+        AsRecruiter();
+        var id2 = (await Run(s => s.ScheduleAsync(Form(app2, DateTime.UtcNow.AddMinutes(-30), _hod, _engineer, _hrm)))).Value;
+        Assert.True((await ScoreAsync(id2, _hod, 4)).Succeeded);
+        Assert.True((await ScoreAsync(id2, _engineer, 4)).Succeeded);
+        AsValidator();
+        Assert.True((await Run(s => s.SetAttendanceAsync(id2, _hrm, PanelAttendance.Absent, "Called away"))).Succeeded);
+        Assert.Equal(InterviewStatus.AwaitingValidation, (await Db(db => db.Interviews.SingleAsync(i => i.Id == id2))).Status);
+        Assert.Equal(0, await Run(s => s.RunAutoValidationAsync()));
+    }
+
     // ------------------------------------------------------------------ docs/37 CR2 and CR3 (13 November 2026)
 
     [Fact]

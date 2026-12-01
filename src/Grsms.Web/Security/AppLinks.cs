@@ -33,6 +33,7 @@ public class AppLinks(IHttpContextAccessor accessor, LinkGenerator linkGenerator
     public string Employee(int id) => Build("Details", "Employees", new { id });
 
     public string Movement(int id) => Build("Details", "Movements", new { id });
+    public string Separation(int id) => Build("Details", "Separations", new { id });
     public string Home() => Build("Index", "Home", new { });
 
     public string Survey(int invitationId) => Build("Take", "Surveys", new { id = invitationId });

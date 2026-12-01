@@ -437,6 +437,21 @@ Not a numbered phase. Full details are in the [change log](changelog.md).
 
 **Not tested here:** the add/remove-row buttons and the running total in a real browser (the page and its posted rows were exercised by the web tests).
 
+## ✅ Phase 33: Separations (1 December 2026)
+
+User guide [44 Separations](44-separations.md).
+
+**Delivered**
+* **Resignation, retirement, end of contract, dismissal, redundancy, death**, recorded by HR or the Head of Department, or handed in by the employee (resignation only). Approved Head of Department → HR Manager → Managing Director, skipping the raiser's own stage and those before it.
+* **On approval:** the letter goes to the personnel file (none for a death), and the 6-item exit checklist is created for HR.
+* **The day after the last working day**, the employee is *Separated* (`Employees.LeftOn`), the job history line is closed, open movements are cancelled and the account is switched off.
+* **Permissions** `separations.view`, `separations.raise`, `separations.approve.hr`, `separations.approve.md`; a *Separations* menu link, approvals in *My tasks*, a *Leaving GREL?* card on My profile and a section on employee records.
+* Behind the Super Admin switch *Separations* (off by default). New tables `Separations`, `SeparationActions` and `SeparationChecklistItems`.
+
+**Checked:** 381/381 tests.
+
+**Not done here:** resignation figures in a KPI report (comes with the procedure gaps item).
+
 ## ✅ Phase 31: Employee movements (30 November 2026)
 
 User guide [43 Movements](43-movements.md).

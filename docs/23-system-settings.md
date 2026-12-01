@@ -79,6 +79,7 @@ Every function GREL does not use, and **every new function**, has a switch here.
 | Movements | no menu link, Home tasks or section on employee records, and nobody can raise or approve a movement. Movements already approved still take effect on their date. |
 | My team | the manager dashboard and its menu link are hidden |
 | Applicants can undo a withdrawal | a withdrawal is final; there is no *Undo my withdrawal* button |
+| Separations | no menu link, Home tasks, *Leaving GREL?* card on My profile or section on employee records, and nobody can record or approve one. Separations already approved still complete on their date. |
 
 ---
 

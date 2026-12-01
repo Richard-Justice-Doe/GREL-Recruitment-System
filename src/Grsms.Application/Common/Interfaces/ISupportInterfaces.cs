@@ -88,6 +88,9 @@ public interface IAppLinks
     /// <summary>Phase 31 (docs/43): an employee movement (promotion, transfer, ...).</summary>
     string Movement(int id);
 
+    /// <summary>Phase 33 (docs/44): a separation (resignation, retirement, ...).</summary>
+    string Separation(int id);
+
     /// <summary>12 November 2026: the home page (for people with no page of their own to open).</summary>
     string Home();
 

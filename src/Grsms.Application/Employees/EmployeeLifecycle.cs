@@ -119,7 +119,7 @@ public class EmployeeLifecycle(
         else
         {
             if (e.OnboardingRecordId == o.Id) return null; // already done
-            if (e.Status == EmployeeStatus.Separated) e.HireDate = o.StartDate; // rehired
+            if (e.Status == EmployeeStatus.Separated) (e.HireDate, e.LeftOn) = (o.StartDate, null); // rehired
             if ((await assignments.ListAsync(a => a.EmployeeId == e.Id && a.EffectiveTo == null, ct)).FirstOrDefault() is { } open)
                 open.EffectiveTo = o.StartDate > open.EffectiveFrom ? o.StartDate.AddDays(-1) : open.EffectiveFrom;
         }

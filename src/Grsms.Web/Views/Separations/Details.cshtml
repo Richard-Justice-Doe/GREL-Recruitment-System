@@ -1,0 +1,220 @@
+@* Phase 33 (docs/44): one separation: who leaves and when, the approval stages, the decision form for the current approver, the
+   exit checklist (HR), withdraw / cancel, the letter and the history. What each person may do comes from SeparationService. *@
+@model SeparationDetailsDto
+@{
+    ViewData["Title"] = $"{Model.Type.DisplayName()}: {Model.EmployeeName}";
+    string StatusCss(SeparationStatus s) => s switch
+    {
+        SeparationStatus.Approved => "badge-soft-success",
+        SeparationStatus.Completed or SeparationStatus.Cancelled => "badge-soft-secondary",
+        SeparationStatus.Rejected => "badge-soft-danger",
+        _ => "badge-soft-warning"
+    };
+    string StageName(SeparationStatus s) => s switch
+    {
+        SeparationStatus.HodApproval => "Head of Department",
+        SeparationStatus.HrApproval => "HR Manager",
+        _ => "Managing Director"
+    };
+    var stageIndex = Model.Stages.ToList().IndexOf(Model.Status);
+    var approved = Model.Status is SeparationStatus.Approved or SeparationStatus.Completed;
+}
+<div class="page-header">
+    <div>
+        <h1>@Model.Type.DisplayName(): @Model.EmployeeName <span class="badge rounded-pill @StatusCss(Model.Status)">@Model.Status.DisplayName()</span></h1>
+        <p>@Model.Number · @Model.EmployeeNumber · @Model.PositionTitle · @Model.DepartmentName</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (!Model.IsOwn)
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-back"><i class="fa-solid fa-arrow-left me-1"></i>All separations</a>
+        }
+        @if (Model.HasLetter)
+        {
+            <a asp-action="Letter" asp-route-id="@Model.Id" class="btn btn-outline-success"><i class="fa-solid fa-file-signature me-1"></i>Letter</a>
+        }
+        @if (Model.CanOpenEmployee && !Model.IsOwn)
+        {
+            <a asp-controller="Employees" asp-action="Details" asp-route-id="@Model.EmployeeId" class="btn btn-outline-secondary">The employee</a>
+        }
+    </div>
+</div>
+
+@if (!Model.IsOwn)
+{
+    (bool Mine, string Title, string? Detail, string? Anchor) nextStep =
+        Model.CanDecide ? (true, "approve or reject", (string?)$"You decide the {StageName(Model.Status)} stage.", (string?)"your-decision")
+        : SeparationWorkflow.IsInApproval(Model.Status) ? (false, $"Waiting for the {StageName(Model.Status)}", null, null)
+        : Model.Status == SeparationStatus.Approved ? (false, $"Approved: leaves after {Model.LastWorkingDay:d MMM yyyy}", null, null)
+        : (false, Model.Status.DisplayName(), null, null);
+    <partial name="_NextStepBanner" model="nextStep" />
+}
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">The separation</h2>
+                <dl class="details-grid small mb-0">
+                    <dt>Type</dt><dd class="fw-semibold">@Model.Type.DisplayName()@(Model.ResignationReason is { } why ? $": {why.DisplayName()}" : "")</dd>
+                    <dt>@(Model.Type == SeparationType.Death ? "Date of death" : "Notice given on")</dt><dd>@Model.NoticeDate.ToString("d MMM yyyy")</dd>
+                    @if (Model.Type != SeparationType.Death)
+                    {
+                        <dt>Last working day</dt><dd class="fw-semibold">@Model.LastWorkingDay.ToString("d MMM yyyy")</dd>
+                    }
+                    <dt>Details</dt><dd>@Model.Reason</dd>
+                    @if (Model.LetterNote is not null) { <dt>In the letter</dt><dd>@Model.LetterNote</dd> }
+                    <dt>Recorded by</dt><dd>@Model.RaisedByName</dd>
+                    @if (!Model.IsOwn)
+                    {
+                        <dt>Would employ again</dt><dd>@(Model.EligibleForRehire switch { true => "Yes", false => "No", _ => "Not said" })</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+
+        @if (Model.Checklist.Count > 0 && !Model.IsOwn)
+        {
+            <div class="card glass mb-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-3">Exit checklist <span class="text-body-secondary fw-normal">(@Model.Checklist.Count(c => c.Done) of @Model.Checklist.Count done)</span></h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var c in Model.Checklist)
+                        {
+                            <li class="d-flex align-items-start gap-2 mb-2">
+                                <i class="fa-solid @(c.Done ? "fa-square-check text-success" : "fa-square text-body-tertiary") mt-1"></i>
+                                <div class="flex-grow-1">
+                                    <div>@c.Title</div>
+                                    @if (c.Done) { <div class="small text-body-secondary">@c.DoneByName, @c.DoneAt?.ToString("dd MMM yyyy")</div> }
+                                    @if (c.Note is not null) { <div class="small">@c.Note</div> }
+                                </div>
+                                @if (Model.CanTickChecklist)
+                                {
+                                    <form asp-action="Tick" asp-route-id="@Model.Id" method="post" class="d-flex gap-1">
+                                        <input type="hidden" name="itemId" value="@c.Id" />
+                                        <input type="hidden" name="done" value="@(c.Done ? "false" : "true")" />
+                                        @if (!c.Done)
+                                        {
+                                            <input name="note" class="form-control form-control-sm" placeholder="Note (optional)" maxlength="500" aria-label="Note for @c.Title" />
+                                        }
+                                        <button type="submit" class="btn btn-sm @(c.Done ? "btn-outline-secondary" : "btn-outline-success") text-nowrap">@(c.Done ? "Undo" : "Done")</button>
+                                    </form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
+
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
+                <ul class="timeline">
+                    @foreach (var h in Model.History)
+                    {
+                        <li>
+                            <span class="tl-dot @(h.Action is SeparationAction.Rejected ? "danger" : h.Action is SeparationAction.Cancelled ? "warning" : "")"></span>
+                            <div><strong>@h.Action.DisplayName()</strong> by @h.ActorName</div>
+                            <div class="small text-body-secondary">@h.At.ToString("dd MMM yyyy HH:mm")@(h.FromStatus != h.ToStatus ? $" · {h.FromStatus.DisplayName()} → {h.ToStatus.DisplayName()}" : "")</div>
+                            @if (h.Comments is not null) { <div class="tl-comment small">@h.Comments</div> }
+                        </li>
+                    }
+                </ul>
+                @if (!Model.IsOwn) { <partial name="_AuditTrailLink" model="@(("Separation", Model.Id))" /> }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">Approval</h2>
+                <ol class="list-unstyled small mb-0">
+                    @for (var i = 0; i < Model.Stages.Count; i++)
+                    {
+                        var s = Model.Stages[i];
+                        var done = approved || (stageIndex >= 0 && i < stageIndex);
+                        var current = i == stageIndex;
+                        <li class="mb-2">
+                            <i class="fa-solid @(done ? "fa-circle-check text-success" : current ? "fa-circle-half-stroke text-warning" : "fa-circle text-body-tertiary") me-1"></i>
+                            @(i + 1). @StageName(s)@(s == SeparationStatus.HodApproval && Model.HodName is not null ? $" ({Model.HodName})" : "")
+                            @if (current) { <span class="text-body-secondary">: waiting</span> }
+                        </li>
+                    }
+                </ol>
+            </div>
+        </div>
+
+        @if (Model.CanDecide)
+        {
+            <div class="card glass mb-3 border border-primary">
+                <div class="card-body p-4">
+                    <h2 id="your-decision" class="h6 text-uppercase text-body-secondary mb-3">Your decision</h2>
+                    <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="mb-3">
+                        <label class="form-label small" for="comments">Comments <span class="text-body-secondary">(optional)</span></label>
+                        <textarea id="comments" name="comments" class="form-control form-control-sm mb-2" rows="2" maxlength="2000"></textarea>
+                        <button type="submit" class="btn btn-sm btn-success" data-confirm="Approve this @Model.Type.DisplayName().ToLowerInvariant()?">
+                            <i class="fa-solid fa-check me-1"></i>Approve@(Model.Status == SeparationStatus.MdApproval ? ": final approval" : "")
+                        </button>
+                    </form>
+                    <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="reason">Reason for rejecting</label>
+                        <textarea id="reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Reject this separation? It cannot be reopened.">Reject</button>
+                    </form>
+                </div>
+            </div>
+        }
+        else if (Model.DecideBlockedReason is not null)
+        {
+            <div class="alert alert-info small">@Model.DecideBlockedReason</div>
+        }
+
+        @if (Model.IsOwn && Model.HasLetter)
+        {
+            <div class="alert alert-success small">Approved. Your last working day is @Model.LastWorkingDay.ToString("d MMM yyyy"). <a asp-action="Letter" asp-route-id="@Model.Id" class="alert-link">Read and print your letter</a>.</div>
+        }
+        else if (Model.IsOwn && SeparationWorkflow.IsInApproval(Model.Status))
+        {
+            <div class="alert alert-info small">Your resignation is waiting for approval. You will be emailed when it is approved.</div>
+        }
+
+        @if (Model.CanTickChecklist)
+        {
+            <div class="card glass mb-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-2">Would GREL employ them again?</h2>
+                    <form asp-action="Rehire" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                        <select name="eligible" class="form-select form-select-sm" aria-label="Would GREL employ them again?">
+                            <option value="">Not said</option>
+                            <option value="yes" selected="@(Model.EligibleForRehire == true)">Yes</option>
+                            <option value="no" selected="@(Model.EligibleForRehire == false)">No</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (Model.CanWithdraw || Model.CanCancel)
+        {
+            <details class="card glass mb-3">
+                <summary class="card-body p-3 small">@(Model.CanWithdraw ? "Withdraw my resignation" : "Cancel this separation")</summary>
+                <div class="card-body pt-0 px-3 pb-3">
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="cancel-reason">Why</label>
+                        <textarea id="cancel-reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="@(Model.CanWithdraw ? "Withdraw your resignation?" : "Cancel this separation? The employee stays employed.")">
+                            @(Model.CanWithdraw ? "Withdraw my resignation" : "Cancel the separation")
+                        </button>
+                    </form>
+                </div>
+            </details>
+        }
+        @if (Model.HasLetter && !Model.LetterFiled && !Model.IsOwn)
+        {
+            <p class="small text-body-secondary">The employee has no personnel file, so the letter is kept on this separation only.</p>
+        }
+    </div>
+</div>

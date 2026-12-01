@@ -33,6 +33,7 @@ public class DashboardService(
     Probation.ProbationService probation,
     Adverts.AdvertService advertService,
     Employees.MovementService movementService,
+    Employees.SeparationService separationService,
     AccessScope scope,
     IRepository<Domain.Hiring.Offer> offers)
 {
@@ -263,6 +264,12 @@ public class DashboardService(
         var movementWork = await movementService.MyWorkAsync(ct);
         taskTotal += movementWork.Count;
         tasks.AddRange(movementWork.Take(taskLimit).Select(w => new DashboardTaskDto(DashboardTaskTarget.Movement, w.Id, w.EmployeeName, w.Number,
+            $"{EnumText.Label(w.Type)} to approve", "Employees", w.Status, w.Since)));
+
+        // Phase 33 (docs/44): separations waiting for my approval.
+        var separationWork = await separationService.MyWorkAsync(ct);
+        taskTotal += separationWork.Count;
+        tasks.AddRange(separationWork.Take(taskLimit).Select(w => new DashboardTaskDto(DashboardTaskTarget.Separation, w.Id, w.EmployeeName, w.Number,
             $"{EnumText.Label(w.Type)} to approve", "Employees", w.Status, w.Since)));
 
 

@@ -133,3 +133,72 @@ internal class EmployeeMovementActionConfiguration : IEntityTypeConfiguration<Em
         b.HasIndex(a => new { a.EmployeeMovementId, a.ActionAt });
     }
 }
+
+/// <summary>Phase 33 (docs/44): table "Separations": resignations, retirements, ends of contract, dismissals, redundancies, deaths.</summary>
+internal class SeparationConfiguration : IEntityTypeConfiguration<Separation>
+{
+    public void Configure(EntityTypeBuilder<Separation> b)
+    {
+        b.ToTable("Separations");
+        b.ConfigureBase();
+        b.Property(s => s.Number).HasMaxLength(40).IsRequired();
+        b.HasIndex(s => s.Number).IsUnique();
+        b.Property(s => s.EmployeeUserId).HasMaxLength(255).IsRequired();
+        b.Property(s => s.EmployeeName).HasMaxLength(200).IsRequired();
+        b.Property(s => s.EmployeeNumber).HasMaxLength(30).IsRequired();
+        b.Property(s => s.PositionTitle).HasMaxLength(150).IsRequired();
+        b.Property(s => s.Type).HasConversion<string>().HasMaxLength(30);
+        b.Property(s => s.ResignationReason).HasConversion<string>().HasMaxLength(30);
+        b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(s => s.Reason).HasMaxLength(1000).IsRequired();
+        b.Property(s => s.LetterNote).HasMaxLength(2000);
+        b.Property(s => s.RaisedByUserId).HasMaxLength(255).IsRequired();
+        b.Property(s => s.HodUserId).HasMaxLength(255);
+        b.Property(s => s.Version).IsConcurrencyToken();
+
+        b.HasOne<Employee>().WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.EmployeeUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.RaisedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.HodUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Department>().WithMany().HasForeignKey(s => s.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PersonnelFileDocument>().WithMany().HasForeignKey(s => s.PersonnelFileDocumentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(s => new { s.EmployeeId, s.Status });
+        b.HasIndex(s => new { s.Status, s.LastWorkingDay });
+        b.HasIndex(s => new { s.DepartmentId, s.Status });
+
+        b.HasMany(s => s.Actions).WithOne().HasForeignKey(a => a.SeparationId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(s => s.Checklist).WithOne().HasForeignKey(c => c.SeparationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Phase 33: table "SeparationActions": each separation's history (never edited).</summary>
+internal class SeparationActionLogConfiguration : IEntityTypeConfiguration<SeparationActionLog>
+{
+    public void Configure(EntityTypeBuilder<SeparationActionLog> b)
+    {
+        b.ToTable("SeparationActions");
+        b.ConfigureBase();
+        b.Property(a => a.Action).HasConversion<string>().HasMaxLength(30);
+        b.Property(a => a.FromStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(a => a.ToStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(a => a.ActorUserId).HasMaxLength(255);
+        b.Property(a => a.ActorName).HasMaxLength(200).IsRequired();
+        b.Property(a => a.Comments).HasColumnType("text");
+        b.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(a => new { a.SeparationId, a.ActionAt });
+    }
+}
+
+/// <summary>Phase 33: table "SeparationChecklistItems": the exit checklist HR ticks.</summary>
+internal class SeparationChecklistItemConfiguration : IEntityTypeConfiguration<SeparationChecklistItem>
+{
+    public void Configure(EntityTypeBuilder<SeparationChecklistItem> b)
+    {
+        b.ToTable("SeparationChecklistItems");
+        b.ConfigureBase();
+        b.Property(c => c.Title).HasMaxLength(200).IsRequired();
+        b.Property(c => c.DoneByName).HasMaxLength(200);
+        b.Property(c => c.Note).HasMaxLength(500);
+        b.HasIndex(c => new { c.SeparationId, c.SortOrder });
+    }
+}

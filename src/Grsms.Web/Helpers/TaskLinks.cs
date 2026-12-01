@@ -21,6 +21,7 @@ public static class TaskLinks
         DashboardTaskTarget.ProbationStep or DashboardTaskTarget.ProbationDecision => url.Action("Details", "Probation", new { id = t.Id }),
         DashboardTaskTarget.Advert => url.Action("Details", "Adverts", new { id = t.Id }),
         DashboardTaskTarget.Movement => url.Action("Details", "Movements", new { id = t.Id }),
+        DashboardTaskTarget.Separation => url.Action("Details", "Separations", new { id = t.Id }),
         _ => url.Action("Create", "Vacancies", new { requestId = t.Id })
     };
 
@@ -44,6 +45,7 @@ public static class TaskLinks
         DashboardTaskTarget.ProbationDecision => ("tone-probation", "Probation decision", "Decide"),
         DashboardTaskTarget.Advert => ("tone-hire", "Job advert", "Open advert"),
         DashboardTaskTarget.Movement => ("tone-probation", "Movement", "Approve or reject"),
+        DashboardTaskTarget.Separation => ("tone-probation", "Separation", "Approve or reject"),
         _ => ("tone-onboard", "Onboarding", "Open checklist")
     };
 }

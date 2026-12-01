@@ -1,6 +1,7 @@
 @* "My profile": the person's job-seeker details, CV and certificates, used for every application they send.
    Each application keeps its own copy, so changing the profile later never changes an application already sent. *@
 @model ProfileFormDto
+@inject Grsms.Application.Employees.SeparationService Separations
 @{
     ViewData["Title"] = "My profile";
     var returnUrl = (string?)ViewBag.ReturnUrl;
@@ -176,6 +177,18 @@ else
                         <div class="form-text mb-2">Separate words with commas. Leave empty for every vacancy.</div>
                         <button type="submit" class="btn btn-sm btn-outline-primary">Save job alert</button>
                     </form>
+                </div>
+            </div>
+        }
+
+        @* Phase 33 (docs/44): an employee hands in their own resignation (only while the Super Admin has Separations on). *@
+        @if (await Separations.MyEmployeeIdForResignationAsync() is not null)
+        {
+            <div class="card glass mt-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 text-uppercase text-body-secondary mb-2"><i class="fa-solid fa-door-open me-1"></i>Leaving GREL?</h2>
+                    <p class="small text-body-secondary mb-2">Hand in your resignation here. It goes to your Head of Department, HR and the Managing Director, and you can withdraw it until it is approved.</p>
+                    <a asp-controller="Separations" asp-action="Resign" class="btn btn-sm btn-outline-danger">Hand in my resignation</a>
                 </div>
             </div>
         }

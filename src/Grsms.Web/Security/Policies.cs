@@ -74,6 +74,7 @@ public static class Policies
     // 1 Dec 2026: staff pages of functions the Super Admin must switch on first (System settings → Modules in use).
     public const string MovementsPages = nameof(MovementsPages);
     public const string TeamPages = nameof(TeamPages);
+    public const string SeparationsPages = nameof(SeparationsPages);
     /// <summary>Open the Reports (Phase 11). HODs see only their own departments (decided by ReportService).</summary>
     public const string Reports = nameof(Reports);
 
@@ -133,6 +134,8 @@ public static class Policies
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.KnowledgeModule)))
             .AddPolicy(MovementsPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.MovementsModule)))
+            .AddPolicy(SeparationsPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
+                .AddRequirements(new ModuleOnRequirement(SettingCatalogue.SeparationsModule)))
             .AddPolicy(TeamPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.MyTeamModule)))
             .AddPolicy(Staff, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff));

@@ -62,7 +62,10 @@ public enum DashboardTaskTarget
     Advert,
 
     // Phase 31 (docs/43): a movement (promotion, transfer, ...) to approve.
-    Movement
+    Movement,
+
+    // Phase 33 (docs/44): a separation to approve.
+    Separation
 }
 
 /// <summary>One row of "My tasks". <see cref="Status"/> is the record's workflow status enum (shown with its display name).</summary>

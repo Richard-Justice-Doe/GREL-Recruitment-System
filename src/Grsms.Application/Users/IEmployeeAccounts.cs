@@ -30,6 +30,12 @@ public interface IEmployeeAccounts
     /// <summary>Phase 28: moves the account to another department and site (what a Head of Department may see follows it).</summary>
     Task<Result> UpdatePlacementAsync(string userId, int departmentId, int siteId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Phase 33 (docs/44): the employee has left GREL: the account can no longer sign in (sessions end within minutes). A Super
+    /// Admin account is never switched off this way (returns a failure); someone with that role must be handled by hand.
+    /// </summary>
+    Task<Result> BlockSignInAsync(string userId, CancellationToken ct = default);
+
     /// <summary>Phase 28: the account with this email address (any kind), or null.</summary>
     Task<EmployeeAccountInfo?> FindByEmailAsync(string email, CancellationToken ct = default);
 

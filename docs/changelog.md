@@ -4,6 +4,16 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 1 December 2026: Separations (Phase 33)
+
+**What changed:** resignation, retirement, end of contract, dismissal, redundancy and death; see [44 Separations](44-separations.md). Approved like movements (HOD → HR → MD, with the same skips), with an exit checklist and a letter. The day after the last working day the employee becomes **Separated** and their account is switched off. Employees can hand in their own resignation from *My profile*. Behind the Super Admin switch **Separations**, off by default. Also: the Movements raise page now describes the HR → MD route correctly.
+
+**After deploying:** the migration adds 3 tables and the `Employees.LeftOn` column. Then the Super Admin switches **Separations** on.
+
+**Checked:** 381/381 tests (4 new service tests, 1 new web test, and the switch test extended). The migration was checked to only add.
+
+---
+
 ## 1 December 2026: New functions wait for the Super Admin; HR Administrators' movements go straight to the MD
 
 **What changed**

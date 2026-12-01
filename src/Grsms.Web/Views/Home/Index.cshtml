@@ -58,6 +58,7 @@
         DashboardTaskTarget.ProbationStep or DashboardTaskTarget.ProbationDecision => Url.Action("Details", "Probation", new { id = t.Id }),
         DashboardTaskTarget.Advert => Url.Action("Details", "Adverts", new { id = t.Id }),
         DashboardTaskTarget.Movement => Url.Action("Details", "Movements", new { id = t.Id }),
+        DashboardTaskTarget.Separation => Url.Action("Details", "Separations", new { id = t.Id }),
         _ => Url.Action("Create", "Vacancies", new { requestId = t.Id })
     };
 
@@ -82,6 +83,7 @@
         DashboardTaskTarget.ProbationDecision => ("tone-probation", "Probation decision", "Decide"),
         DashboardTaskTarget.Advert => ("tone-hire", "Job advert", "Open advert"),
         DashboardTaskTarget.Movement => ("tone-probation", "Movement", "Approve or reject"),
+        DashboardTaskTarget.Separation => ("tone-probation", "Separation", "Approve or reject"),
         _ => ("tone-onboard", "Onboarding", "Open checklist")
     };
 }

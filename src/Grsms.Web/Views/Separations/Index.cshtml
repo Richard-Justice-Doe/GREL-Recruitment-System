@@ -1,0 +1,81 @@
+@* Phase 33 (docs/44): the separations each person may see: waiting for my approval, open, done. SeparationService decides who sees what. *@
+@model IReadOnlyList<SeparationListItemDto>
+@{
+    ViewData["Title"] = "Separations";
+    var f = (SeparationFilter)ViewBag.Filter;
+    var tabs = new[] { ("waiting", "Waiting for me"), ("open", "Open"), ("done", "Done"), ("all", "All") };
+    string StatusCss(SeparationStatus s) => s switch
+    {
+        SeparationStatus.Approved => "badge-soft-success",
+        SeparationStatus.Completed or SeparationStatus.Cancelled => "badge-soft-secondary",
+        SeparationStatus.Rejected => "badge-soft-danger",
+        _ => "badge-soft-warning"
+    };
+}
+<div class="page-header">
+    <div>
+        <h1>Separations</h1>
+        <p>Resignations, retirements, ends of contract, dismissals, redundancies and deaths. Record one from the employee's record.</p>
+    </div>
+</div>
+
+<ul class="nav nav-pills mb-3 flex-wrap">
+    @foreach (var (key, label) in tabs)
+    {
+        <li class="nav-item"><a class="nav-link @(f.Tab == key ? "active" : "")" asp-action="Index" asp-route-tab="@key" asp-route-departmentId="@f.DepartmentId" asp-route-type="@f.Type">@label</a></li>
+    }
+</ul>
+
+<form method="get" class="card glass mb-3 filter-bar">
+    <input type="hidden" name="tab" value="@f.Tab" />
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select">
+                <option value="">All departments</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label small" for="f-type">Type</label>
+            <select id="f-type" name="type" class="form-select">
+                <option value="">All types</option>
+                @foreach (var t in Enum.GetValues<SeparationType>())
+                {
+                    <option value="@t" selected="@(f.Type == t)">@t.DisplayName()</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" asp-route-tab="@f.Tab" class="btn btn-outline-secondary">Clear</a>
+        </div>
+    </div>
+</form>
+
+<div class="card glass">
+    <div class="table-responsive">
+        <table class="table table-stack table-hover mb-0">
+            <thead><tr><th>Separation</th><th>Employee</th><th>Type</th><th>Last working day</th><th>Exit checklist</th><th>Status</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-body-secondary py-4">@(f.Tab == "waiting" ? "Nothing is waiting for your approval." : "No separations here.")</td></tr>
+                }
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td class="text-nowrap"><a asp-action="Details" asp-route-id="@s.Id" class="fw-semibold text-decoration-none">@s.Number</a></td>
+                        <td>@s.EmployeeName<div class="small text-body-secondary">@s.EmployeeNumber · @s.PositionTitle · @s.DepartmentName</div></td>
+                        <td>@s.Type.DisplayName()</td>
+                        <td class="small text-nowrap">@s.LastWorkingDay.ToString("dd MMM yyyy")</td>
+                        <td class="small">@(s.ChecklistTotal == 0 ? "" : $"{s.ChecklistDone} of {s.ChecklistTotal} done")</td>
+                        <td>
+                            <span class="badge rounded-pill @StatusCss(s.Status)">@s.Status.DisplayName()</span>
+                            @if (s.WaitingForMe) { <div class="small text-primary fw-semibold">Your approval</div> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

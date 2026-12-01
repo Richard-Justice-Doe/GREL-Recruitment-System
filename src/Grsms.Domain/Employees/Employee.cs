@@ -76,6 +76,9 @@ public class Employee : BaseEntity
     public EmployeeStatus Status { get; set; } = EmployeeStatus.OnProbation;
     public DateTime StatusChangedAt { get; set; }
 
+    /// <summary>Phase 33 (docs/44): the last working day of an employee who has left (status Separated); cleared on rehire.</summary>
+    public DateOnly? LeftOn { get; set; }
+
     /// <summary>Changes on every save; two people editing the same employee cannot overwrite each other.</summary>
     /// <summary>17 Nov 2026 (employee directory): the profile photo (an Attachment of owner type "EmployeePhoto"); null = none uploaded.</summary>
     public int? PhotoAttachmentId { get; set; }

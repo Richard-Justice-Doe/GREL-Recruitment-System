@@ -100,4 +100,18 @@ public class EmployeeAccounts(UserManager<ApplicationUser> userManager, Applicat
         var updated = await userManager.UpdateAsync(user);
         return updated.Succeeded ? Result.Success() : Result.Failure([.. updated.Errors.Select(e => e.Description)]);
     }
+
+    public async Task<Result> BlockSignInAsync(string userId, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null) return Result.Failure("The employee's account was not found.");
+        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin))
+            return Result.Failure("The account holds the Super Admin role, so it was left active: switch it off under Users once the role has been handed over.");
+        if (!user.IsActive) return Result.Success();
+        user.IsActive = false;
+        var updated = await userManager.UpdateAsync(user);
+        if (!updated.Succeeded) return Result.Failure([.. updated.Errors.Select(e => e.Description)]);
+        await userManager.UpdateSecurityStampAsync(user); // signs them out everywhere within minutes
+        return Result.Success();
+    }
 }

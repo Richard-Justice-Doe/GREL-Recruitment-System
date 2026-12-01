@@ -88,6 +88,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Domain.Employees.Grade> Grades => Set<Domain.Employees.Grade>();
     public DbSet<Domain.Employees.EmployeeMovement> EmployeeMovements => Set<Domain.Employees.EmployeeMovement>(); // Phase 31 (docs/43)
     public DbSet<Domain.Employees.EmployeeMovementAction> EmployeeMovementActions => Set<Domain.Employees.EmployeeMovementAction>();
+    public DbSet<Domain.Employees.Separation> Separations => Set<Domain.Employees.Separation>(); // Phase 33 (docs/44)
+    public DbSet<Domain.Employees.SeparationActionLog> SeparationActions => Set<Domain.Employees.SeparationActionLog>();
+    public DbSet<Domain.Employees.SeparationChecklistItem> SeparationChecklistItems => Set<Domain.Employees.SeparationChecklistItem>();
 
     // docs/34: opt-in job alerts
     public DbSet<Domain.Applications.JobAlertSubscription> JobAlertSubscriptions => Set<Domain.Applications.JobAlertSubscription>();

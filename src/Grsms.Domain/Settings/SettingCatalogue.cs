@@ -108,6 +108,7 @@ public static class SettingCatalogue
     public const string MovementsModule = "Modules:Movements";
     public const string MyTeamModule = "Modules:MyTeam";
     public const string UndoWithdrawalModule = "Modules:UndoWithdrawal";
+    public const string SeparationsModule = "Modules:Separations";
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -213,6 +214,9 @@ public static class SettingCatalogue
         new(MyTeamModule, ModulesGroup, "My team (manager dashboard)", "Off = the My team page and its menu link are hidden from Heads of Department and line managers.", SettingKind.Switch, "false"),
         new(UndoWithdrawalModule, ModulesGroup, "Applicants can undo a withdrawal",
             "On = an applicant who withdrew can take it back until the vacancy closes. Off = a withdrawal is final.", SettingKind.Switch, "false"),
+        new(SeparationsModule, ModulesGroup, "Separations (resignation, retirement, end of contract, dismissal, redundancy, death)",
+            "Off = hidden from the menu, Home, Profile and employee records, and nobody can raise or approve one. Separations already approved still complete on their date.",
+            SettingKind.Switch, "false"),
 
         new(CelebrateBirthdays, CelebrationsGroup, "Celebrate birthdays", "Show today's and upcoming birthdays (day and month only, never the year or age).", SettingKind.Switch, "true"),
         new(CelebrateAnniversaries, CelebrationsGroup, "Celebrate work anniversaries", "Years of service from the date joined (1, 2, … with 5, 10, 15 … highlighted).", SettingKind.Switch, "true"),

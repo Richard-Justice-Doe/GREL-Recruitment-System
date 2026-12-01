@@ -108,6 +108,19 @@ public static class Permissions
     /// <summary>Decide the Managing Director stage of a movement (the last approval).</summary>
     public const string ApproveMovementsMd = "movements.approve.md";
 
+    // ---------------------------------------------------------------- Phase 33 (1 Dec 2026): separations
+    /// <summary>See every separation in the departments one may see (a Head of Department sees their own without it).</summary>
+    public const string ViewSeparations = "separations.view";
+
+    /// <summary>Record that an employee is leaving (an HOD for their own departments). Anyone may hand in their own resignation.</summary>
+    public const string RaiseSeparations = "separations.raise";
+
+    /// <summary>Decide the HR Manager stage of a separation, tick the exit checklist and cancel one.</summary>
+    public const string ApproveSeparationsHr = "separations.approve.hr";
+
+    /// <summary>Decide the Managing Director stage of a separation (the last approval).</summary>
+    public const string ApproveSeparationsMd = "separations.approve.md";
+
     // ---------------------------------------------------------------- docs/36 AI-7
     /// <summary>Upload, edit and archive the policies and procedures in the knowledge base.</summary>
     public const string ManageKnowledge = "knowledge.manage";
@@ -194,6 +207,12 @@ public static class Permissions
             "Start a promotion, transfer, acting appointment, contract renewal or demotion for an employee (a Head of Department only in their own departments)."),
         new(ApproveMovementsHr, "Movements", "Approve movements (HR Manager)", "Approve or reject a movement at the HR Manager stage."),
         new(ApproveMovementsMd, "Movements", "Approve movements (Managing Director)", "Give the final approval of a movement, or reject it."),
+        new(ViewSeparations, "Separations", "Open separations",
+            "See resignations, retirements, ends of contract, dismissals, redundancies and deaths (a Head of Department sees their own departments without it)."),
+        new(RaiseSeparations, "Separations", "Record separations",
+            "Record that an employee is leaving GREL (a Head of Department only in their own departments). Every employee may hand in their own resignation without it."),
+        new(ApproveSeparationsHr, "Separations", "Approve separations (HR Manager)", "Approve or reject a separation at the HR Manager stage, and tick the exit checklist."),
+        new(ApproveSeparationsMd, "Separations", "Approve separations (Managing Director)", "Give the final approval of a separation, or reject it."),
         new(ManageKnowledge, "Administration", "Maintain the knowledge base",
             "Upload, update and archive GREL's policies and procedures (handbook, conditions of service, SOPs), which staff can search and the AI answers from."),
         new(ViewExecutiveDashboard, "Reports", "Open the executive dashboard",
@@ -228,27 +247,28 @@ public static class Permissions
         [Roles.HrAdministrator] =
         [
             ManageUsers, ManageMasterData, ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts,
-            ViewApplications, ViewReports, SeeAllDepartments, ViewEmployees, ManageEmployees, ManageGrades, ManageKnowledge, ViewMovements, RaiseMovements
+            ViewApplications, ViewReports, SeeAllDepartments, ViewEmployees, ManageEmployees, ManageGrades, ManageKnowledge, ViewMovements, RaiseMovements,
+            ViewSeparations, RaiseSeparations
         ],
         [Roles.HrManager] =
         [
             ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports,
             ViewSurveyResults, SeeAllDepartments, ViewPersonnelFiles, ViewOnboarding, CompleteOnboarding, ViewProbation, DecideProbation,
             ReviewAdvertsHr, ReturnAdverts, ViewEmployees, ManageEmployees, ManageGrades, ViewExecutiveDashboard, ManageKnowledge,
-            ViewMovements, RaiseMovements, ApproveMovementsHr
+            ViewMovements, RaiseMovements, ApproveMovementsHr, ViewSeparations, RaiseSeparations, ApproveSeparationsHr
         ],
         // 11 Nov 2026 (docs/29 change 2); since 17 Nov 2026 adverts need no IT approval: records postings and takes adverts offline.
         [Roles.ItManager] = [ViewAdverts, SeeAllDepartments, ReviewAdvertsIt, PublishAdverts, ReturnAdverts, UnpublishAdverts],
         [Roles.ManagingDirector] =
             [ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewSurveyResults, SeeAllDepartments, ViewEmployees, ViewExecutiveDashboard,
-             ViewMovements, ApproveMovementsMd],
+             ViewMovements, ApproveMovementsMd, ViewSeparations, ApproveSeparationsMd],
         [Roles.RecruitmentOfficer] =
         [
             ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewSurveyResults, SeeAllDepartments, ViewPersonnelFiles,
             ViewOnboarding, ManageOnboarding, VerifyOnboardingDocuments, CompleteOnboarding, ViewProbation, ViewEmployees
         ],
         [Roles.HeadOfDepartment] =
-            [ViewRecruitmentRequests, RaiseRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewEmployees, RaiseMovements],
+            [ViewRecruitmentRequests, RaiseRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports, ViewEmployees, RaiseMovements, RaiseSeparations],
         [Roles.PanelMember] = [],
         // QF-81-11 (November 2026): department staff fill in recruitment requests for their own department; the HOD reviews them.
         [Roles.Employee] = [ViewRecruitmentRequests, RaiseRecruitmentRequests],

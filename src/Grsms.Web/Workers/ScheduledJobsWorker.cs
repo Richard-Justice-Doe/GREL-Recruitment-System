@@ -88,6 +88,18 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
 
             try
             {
+                // Phase 33 (docs/44): approved separations complete the day after the last working day.
+                using var scope = scopes.CreateScope();
+                var left = await scope.ServiceProvider.GetRequiredService<Application.Employees.SeparationService>().RunDailyAsync(today, stoppingToken);
+                if (left.Completed > 0) logger.LogInformation("Separations: {Completed} employees left GREL", left.Completed);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Separations failed; will retry in {Interval}", interval);
+            }
+
+            try
+            {
                 // 17 Nov 2026: the morning birthday and work-anniversary announcements (once a day, from HR's chosen hour).
                 using var scope = scopes.CreateScope();
                 var told = await scope.ServiceProvider.GetRequiredService<Application.Celebrations.CelebrationService>().RunMorningAsync(today, stoppingToken);

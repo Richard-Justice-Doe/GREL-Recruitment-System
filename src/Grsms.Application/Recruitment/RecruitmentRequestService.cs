@@ -47,7 +47,8 @@ public class RecruitmentRequestService(
     IAppLinks links,
     AccessScope scope,
     IVacancyLookup vacancyLookup,
-    IRichTextSanitizer sanitizer)
+    IRichTextSanitizer sanitizer,
+    Vacancies.VacancyService vacancyService)
 {
     private const string ConflictMessage = "Someone else updated this request at the same moment. Please reload the page and try again.";
 
@@ -373,6 +374,8 @@ public class RecruitmentRequestService(
 
         var saved = await SaveAsync(ct);
         if (saved.Succeeded) await NotifyAfterDecisionAsync(r, stage, comments, ct);
+        // 1 Dec 2026 ("Move stages on automatically"): the last approval creates the vacancy draft for the Recruitment Officer.
+        if (saved.Succeeded && r.Status == RecruitmentRequestStatus.Approved) await vacancyService.CreateAutomaticallyAsync(r.Id, ct);
         return saved;
     }
 

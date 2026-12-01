@@ -42,7 +42,8 @@ public class HiringService(
     AccessScope scope,
     WorkflowMailer mailer,
     IAppLinks links,
-    Settings.ISettingsStore settings)
+    Settings.ISettingsStore settings,
+    Onboarding.OnboardingService onboarding)
 {
     private const string ConflictMessage = "Someone else updated this record at the same moment. Please reload the page and try again.";
     private static readonly CultureInfo Gb = CultureInfo.GetCultureInfo("en-GB");
@@ -50,6 +51,9 @@ public class HiringService(
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
     private string MyId => me.UserId ?? throw new InvalidOperationException("No signed-in user.");
     private bool IsRecruiter => HiringWorkflow.RecruiterRoles.Any(me.IsInRole);
+
+    /// <summary>1 Dec 2026: Modules in use → "Background checks" (on unless the Super Admin turns it off).</summary>
+    private bool ChecksOn => settings.GetBool(Domain.Settings.SettingCatalogue.BackgroundChecksModule);
 
     // ===================================================================== The hiring case
 
@@ -83,7 +87,7 @@ public class HiringService(
 
         var own = app.ApplicantUserId == me.UserId;
         var recommendBlocked = RecommendProblem(app, current, sessions);
-        var offerBlocked = current is null ? null : OfferProblem(app, current, appChecks, offer, taken, v.NumberOfPositions);
+        var offerBlocked = current is null ? null : OfferProblem(app, current, ChecksOn ? appChecks : [], offer, taken, v.NumberOfPositions);
 
         return new HiringCaseDto
         {
@@ -116,7 +120,9 @@ public class HiringService(
             FormStartDate = draft?.StartDate ?? current?.ProposedStartDate ?? Today,
             FormExpiresOn = draft?.ExpiresOn ?? DefaultReplyBy(current?.ProposedStartDate ?? Today),
             FormTerms = draft is null ? DefaultTerms : draft.Terms,
-            CanRecordChecks = IsRecruiter && !own && HiringWorkflow.CanCheck(app.Status),
+            CanRecordChecks = ChecksOn && IsRecruiter && !own && HiringWorkflow.CanCheck(app.Status),
+            ChecksOn = ChecksOn,
+            ChecksPending = ChecksOn ? appChecks.Count(c => c.Status == CheckStatus.Pending) : 0,
             CanRecommend = IsRecruiter && !own && recommendBlocked is null,
             RecommendBlockedReason = IsRecruiter && !own && current is null ? recommendBlocked : null,
             CanHodDecide = current?.Status == HiringStatus.AwaitingHod && isHod && !own,
@@ -186,6 +192,7 @@ public class HiringService(
     {
         var (app, error) = await LoadForRecruiterAsync(applicationId, ct);
         if (app is null) return Result.Failure(error!);
+        if (!ChecksOn) return Result.Failure("Background checks are switched off (System settings → Modules in use).");
         if (!HiringWorkflow.CanCheck(app.Status)) return Result.Failure("Background checks start once the applicant has been interviewed.");
         subject = Clean(subject);
         if (subject is null) return Result.Failure("Say who or what is being checked (e.g. the referee's name and company).");
@@ -202,6 +209,7 @@ public class HiringService(
         if (check is null) return Result.Failure("Check not found.");
         var (app, error) = await LoadForRecruiterAsync(check.JobApplicationId, ct);
         if (app is null) return Result.Failure(error!);
+        if (!ChecksOn) return Result.Failure("Background checks are switched off (System settings → Modules in use).");
         if (status == CheckStatus.Pending) return Result.Failure("Choose the outcome of the check.");
         notes = Clean(notes);
         if (status is CheckStatus.Concerns or CheckStatus.Failed && notes is null) return Result.Failure("Describe the concern or the reason it failed.");
@@ -259,7 +267,7 @@ public class HiringService(
             recommendations.Add(rec);
 
             var existing = (await checks.ListAsync(c => c.JobApplicationId == app.Id, ct)).Select(c => c.Type).ToHashSet();
-            var opened = HiringWorkflow.StandardChecks.Where(c => !existing.Contains(c.Type)).ToList();
+            var opened = ChecksOn ? HiringWorkflow.StandardChecks.Where(c => !existing.Contains(c.Type)).ToList() : [];
             foreach (var (type, subject) in opened)
                 checks.Add(new BackgroundCheck { JobApplicationId = app.Id, Type = type, Subject = subject, RecordedByUserId = MyId });
 
@@ -612,7 +620,7 @@ public class HiringService(
         var appChecks = await checks.ListAsync(c => c.JobApplicationId == app.Id, ct);
         var appOffers = await offers.ListAsync(o => o.JobApplicationId == app.Id, ct);
         var open = appOffers.FirstOrDefault(o => o.Status is OfferStatus.Sent or OfferStatus.Accepted);
-        if (OfferProblem(app, rec, appChecks, open, await PositionsTakenAsync(v.Id, ct), v.NumberOfPositions) is { } problem)
+        if (OfferProblem(app, rec, ChecksOn ? appChecks : [], open, await PositionsTakenAsync(v.Id, ct), v.NumberOfPositions) is { } problem)
             return Result.Failure<int>(problem);
 
         var draft = appOffers.FirstOrDefault(o => o.Status == OfferStatus.Draft);
@@ -715,7 +723,13 @@ public class HiringService(
         var saved = await SaveAsync(ct);
         if (!saved.Succeeded) return saved;
 
-        var text = accept
+        // 1 Dec 2026 ("Move stages on automatically"): onboarding starts at once, with the appointment letter.
+        var autoStarted = accept && await onboarding.StartAutomaticallyAsync(app.Id, ct) is not null;
+
+        var text = accept && autoStarted
+            ? $"<b>{WorkflowMailer.Enc(app.FullName)}</b> has <b>accepted</b> the offer for {WorkflowMailer.Enc(offer.JobTitle)} (starts {offer.StartDate.ToString("d MMMM yyyy", Gb)})." +
+              WorkflowMailer.NextStep("Offer accepted; onboarding started automatically", "The new employee signs the letter and uploads documents", "New employee")
+            : accept
             ? $"<b>{WorkflowMailer.Enc(app.FullName)}</b> has <b>accepted</b> the offer for {WorkflowMailer.Enc(offer.JobTitle)} (starts {offer.StartDate.ToString("d MMMM yyyy", Gb)})." +
               WorkflowMailer.NextStep("Offer accepted", "Employee onboarding: start it from the hiring case", "Recruitment Officer")
             : $"<b>{WorkflowMailer.Enc(app.FullName)}</b> has <b>declined</b> the offer for {WorkflowMailer.Enc(offer.JobTitle)}.{(reason is null ? "" : $" Reason: {WorkflowMailer.Enc(reason)}")}";
@@ -879,9 +893,7 @@ public class HiringService(
         if (rec.Status != HiringStatus.Approved) return "The hire must be approved by the Recruitment Officer first.";
         if (open is not null) return open.Status == OfferStatus.Accepted ? "The candidate has accepted an offer." : "An offer is already waiting for the candidate.";
         if (app.Status != ApplicationStatus.Interview) return "Offers can only be made to applicants at the interview stage.";
-        if (!HiringWorkflow.ChecksAllowOffer(appChecks))
-            return appChecks.Count == 0 ? "Record at least one background check (e.g. references) first."
-                : appChecks.Any(c => c.Status == CheckStatus.Failed) ? "A background check has failed." : "Some background checks are still pending.";
+        if (!HiringWorkflow.ChecksAllowOffer(appChecks)) return "A background check has failed.";
         if (taken >= positions) return $"All {positions} position(s) for this vacancy are already offered or filled.";
         return null;
     }

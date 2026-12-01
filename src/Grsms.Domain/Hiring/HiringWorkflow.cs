@@ -43,9 +43,12 @@ public static class HiringWorkflow
     /// <summary>The proposed start date of a new draft: 30 days from today.</summary>
     public const int DraftStartInDays = 30;
 
-    /// <summary>True when the checks allow an offer: at least one, none pending, none failed.</summary>
+    /// <summary>
+    /// True when the checks allow an offer: none failed. 1 Dec 2026 (user's decision): an offer may go out while checks are still
+    /// pending, or before any is recorded; only a failed check stops it.
+    /// </summary>
     public static bool ChecksAllowOffer(IReadOnlyCollection<BackgroundCheck> checks) =>
-        checks.Count > 0 && checks.All(c => c.Status is CheckStatus.Cleared or CheckStatus.Concerns);
+        checks.All(c => c.Status != CheckStatus.Failed);
 
     /// <summary>The application stage an offer status puts the application in.</summary>
     public static ApplicationStatus ApplicationStatusFor(OfferStatus s) => s switch

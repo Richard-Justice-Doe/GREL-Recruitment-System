@@ -111,6 +111,7 @@ public static class SettingCatalogue
     public const string SeparationsModule = "Modules:Separations";
     public const string LeaveModule = "Modules:Leave";
     public const string AutoAdvanceModule = "Modules:AutoAdvance";
+    public const string BackgroundChecksModule = "Modules:BackgroundChecks";
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -221,6 +222,10 @@ public static class SettingCatalogue
             SettingKind.Switch, "false"),
         new(LeaveModule, ModulesGroup, "Leave (requests, approvals, balances, calendar, public holidays)",
             "Off = My leave, Leave and Leave setup are hidden and nobody can apply or approve. The requests and balances are kept.", SettingKind.Switch, "false"),
+        // 1 Dec 2026: an existing function GREL already uses, so it stays on until the Super Admin turns it off.
+        new(BackgroundChecksModule, ModulesGroup, "Background checks (references, police, qualifications, medical)",
+            "On = checks are opened when hiring starts and recorded on the hiring case; an offer can be sent while they are still pending, and only a failed check stops it. " +
+            "Off = no Background checks tab, no checks are opened, and offers never wait for them. Checks already recorded are kept.", SettingKind.Switch, "true"),
         new(AutoAdvanceModule, ModulesGroup, "Move stages on automatically",
             "On = a stage moves to the next by itself once everything it needs is in: an application is shortlisted when the Head of Department agrees with the recruiter's \"shortlist\"; " +
             "interview scores are validated when every panel member who took part has submitted (and quorum is met); an induction closes when every task is verified and the start date has come. " +

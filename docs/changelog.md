@@ -4,6 +4,19 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 1 December 2026: Offers while checks are pending; Background checks switch; more automatic stages
+
+**What changed (user's request):**
+* An offer can be **sent while background checks are still pending**, or before any is recorded; only a failed check stops it. The hiring case says how many checks are pending.
+* **Background checks** is now a switch in Modules in use (**on** by default, as GREL uses it). Off = no tab, no checks opened, offers never wait.
+* **Move stages on automatically** now also: creates the **vacancy draft** when the MD gives the last approval (owned by the reviewing Recruitment Officer, who publishes it), and **starts onboarding with the appointment letter** when the candidate accepts the offer.
+
+**Files:** `SettingCatalogue` (`Modules:BackgroundChecks`), `HiringWorkflow.ChecksAllowOffer`, `HiringService` (checks switch, auto onboarding on acceptance), `HiringDtos`, `Hiring/Case.cshtml`, `VacancyService.CreateAutomaticallyAsync`, `RecruitmentRequestService`, `OnboardingService.StartAutomaticallyAsync` (acts on the Recruitment Officer's behalf, shown as "GRSMS").
+
+**Checked:** new tests for pending/failed checks and the switch, the vacancy draft on MD approval and onboarding on acceptance; two existing tests updated to the new offer rule. No database change.
+
+---
+
 ## 1 December 2026: Stages move on automatically
 
 **What changed:** a new Super Admin switch, **Move stages on automatically** (Modules in use, off by default). When it is on: an application is shortlisted as soon as the HOD agrees with the recruiter's *shortlist*; interview scores are validated as soon as every panel member who took part has submitted and quorum is met; an induction closes as soon as every task is verified and the start date has come. An hourly catch-up moves anything already complete. Rejections, disagreements, the hiring decision and activation stay manual. See [23 System settings](23-system-settings.md#1-system-settings).

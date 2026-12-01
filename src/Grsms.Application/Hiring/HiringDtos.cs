@@ -49,6 +49,12 @@ public record HiringCaseDto
     public IReadOnlyList<OfferDto> PastOffers { get; init; } = [];
 
     public bool CanRecordChecks { get; init; }
+
+    /// <summary>1 Dec 2026: Modules in use → "Background checks". Off = the Background checks tab is hidden.</summary>
+    public bool ChecksOn { get; init; }
+
+    /// <summary>Checks still waiting for a result (an offer can still be sent; the page says so).</summary>
+    public int ChecksPending { get; init; }
     public bool CanRecommend { get; init; }
     public string? RecommendBlockedReason { get; init; }
     public bool CanHodDecide { get; init; }

@@ -61,7 +61,14 @@ public class OnboardingService(
     private static readonly CultureInfo Gb = CultureInfo.GetCultureInfo("en-GB");
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
-    private string MyId => me.UserId ?? throw new InvalidOperationException("No signed-in user.");
+    private string MyId => _systemActor ?? me.UserId ?? throw new InvalidOperationException("No signed-in user.");
+
+    /// <summary>
+    /// 1 Dec 2026 ("Move stages on automatically"): while set, the steps run by the system on behalf of this user (the vacancy's
+    /// Recruitment Officer, needed because the history must name a real account) and are shown as "GRSMS".
+    /// </summary>
+    private string? _systemActor;
+    private string ActorName => _systemActor is null ? scope.UserName : "GRSMS";
 
     /// <summary>Phase 27: working days the new employee has to provide the documents (System settings, default 10).</summary>
     private int DocumentDeadlineDays
@@ -75,7 +82,7 @@ public class OnboardingService(
 
     // Phase 27: permissions instead of the RO / HR Manager roles.
     private bool MayView => me.HasPermission(Permissions.ViewOnboarding);
-    private bool MayManage => me.HasPermission(Permissions.ManageOnboarding);
+    private bool MayManage => _systemActor is not null || me.HasPermission(Permissions.ManageOnboarding);
     private bool MayVerify => me.HasPermission(Permissions.VerifyOnboardingDocuments);
     private bool MayComplete => me.HasPermission(Permissions.CompleteOnboarding);
 
@@ -190,9 +197,9 @@ public class OnboardingService(
             IsExpatriate = form.IsExpatriate,
             DocumentsDueDate = OnboardingWorkflow.AddWorkingDays(Today, DocumentDeadlineDays)
         };
-        record.RecordStep(OnboardingAction.Started, OnboardingStatus.Draft, MyId, scope.UserName, $"Starting {start:dd MMM yyyy}", now);
+        record.RecordStep(OnboardingAction.Started, OnboardingStatus.Draft, MyId, ActorName, $"Starting {start:dd MMM yyyy}", now);
         onboardings.Add(record);
-        app.RecordStep(ApplicationAction.OnboardingStarted, app.Status, MyId, scope.UserName, $"{record.Number}, starting {start:dd MMM yyyy}", now);
+        app.RecordStep(ApplicationAction.OnboardingStarted, app.Status, MyId, ActorName, $"{record.Number}, starting {start:dd MMM yyyy}", now);
         var saved = await SaveAsync(ct);
         if (!saved.Succeeded) return Result.Failure<int>([.. saved.Errors]);
 
@@ -224,7 +231,7 @@ public class OnboardingService(
                 ["JobTitle"] = record.JobTitle, ["StartDate"] = start.ToString("dddd d MMMM yyyy", Gb),
                 ["DueDate"] = record.DocumentsDueDate?.ToString("dddd d MMMM yyyy", Gb)
             },
-            links.MyApplication(record.JobApplicationId), ct: ct);
+            links.MyApplication(record.JobApplicationId), includeMe: _systemActor is not null, ct: ct);
 
         foreach (var group in created.Where(t => t.AssignedToUserId is not null && t.AssignedToUserId != MyId).GroupBy(t => t.AssignedToUserId))
             await mailer.ToUserAsync(group.Key, $"Onboarding {record.Number}: {group.Count()} task(s) for you",
@@ -412,9 +419,9 @@ public class OnboardingService(
         o.LetterIssuedByUserId = MyId;
         o.Version = Guid.NewGuid();
         // Phase 27: the stage now follows from the facts (usually "Awaiting the new employee": the letter is to be signed).
-        o.RecordStep(OnboardingAction.LetterIssued, await progress.TargetAsync(o, ct), MyId, scope.UserName,
+        o.RecordStep(OnboardingAction.LetterIssued, await progress.TargetAsync(o, ct), MyId, ActorName,
             $"{o.LetterNumber}{(revised ? " (revised)" : "")}", now);
-        app.RecordStep(ApplicationAction.LetterIssued, app.Status, MyId, scope.UserName, $"{o.LetterNumber}{(revised ? " (revised)" : "")}", now);
+        app.RecordStep(ApplicationAction.LetterIssued, app.Status, MyId, ActorName, $"{o.LetterNumber}{(revised ? " (revised)" : "")}", now);
         var saved = await SaveAsync(ct);
         if (!saved.Succeeded) return saved;
 
@@ -428,7 +435,7 @@ public class OnboardingService(
         {
             await mailer.TemplateToUserAsync(o.EmployeeUserId, Domain.Settings.EmailTemplateCatalogue.OnboardingDocumentsRequested,
                 new Dictionary<string, string?> { ["JobTitle"] = o.JobTitle, ["StartDate"] = o.StartDate.ToString("dddd d MMMM yyyy", Gb) },
-                links.MyApplication(o.JobApplicationId), ct: ct);
+                links.MyApplication(o.JobApplicationId), includeMe: _systemActor is not null, ct: ct);
             await mailer.TextAsync(app.Phone, $"GREL: your appointment letter for {o.JobTitle} is ready. Please sign in to GRSMS to sign it and upload your documents.", ct);
         }
         return saved;
@@ -755,6 +762,43 @@ public class OnboardingService(
         if (InductionProblem(o, await tasks.ListAsync(t => t.OnboardingRecordId == o.Id, ct)) is not null) return false;
         // The history needs a real user (as OnboardingProgressService does): the person who started the onboarding, shown as "GRSMS".
         return (await CloseInductionAsync(o, o.CreatedByUserId, "GRSMS", "Closed automatically: every induction task was verified and the start date had come.", ct)).Succeeded;
+    }
+
+    /// <summary>
+    /// 1 Dec 2026 ("Move stages on automatically"): the candidate has accepted the offer, so onboarding starts with the start form's
+    /// defaults (the offer's start date, 08:00, the site's HR office, the reporting manager as contact) and the appointment letter is
+    /// issued with the offer's terms. The vacancy's Recruitment Officer is told and can still change the first-day details or revise
+    /// the letter until it is signed. Returns the onboarding id, or null when it was not started (switch off, or a default failed a
+    /// check: the Recruitment Officer then starts it by hand as before).
+    /// </summary>
+    public async Task<int?> StartAutomaticallyAsync(int applicationId, CancellationToken ct = default)
+    {
+        if (!AutoAdvanceOn) return null;
+        var app = await applications.GetByIdAsync(applicationId, ct);
+        var v = app is null ? null : await vacancies.GetByIdAsync(app.VacancyId, ct);
+        if (app is null || v is null || string.IsNullOrEmpty(v.RecruiterUserId) || v.RecruiterUserId == app.ApplicantUserId) return null;
+
+        _systemActor = v.RecruiterUserId;
+        try
+        {
+            var form = await GetStartFormAsync(applicationId, ct);
+            if (!form.Succeeded) return null;
+            var started = await StartAsync(form.Value!, ct);
+            if (!started.Succeeded) return null;
+            var o = (await onboardings.GetByIdAsync(started.Value, ct))!;
+            var letter = o.LetterTerms is { Length: >= 20 } terms && (await IssueLetterAsync(o.Id, terms, ct)).Succeeded;
+            await mailer.ToUserAsync(v.RecruiterUserId, $"Onboarding {o.Number} started automatically",
+                $"<b>{WorkflowMailer.Enc(o.EmployeeName)}</b> accepted the offer for <b>{WorkflowMailer.Enc(o.JobTitle)}</b>, so onboarding {o.Number} was started " +
+                $"automatically (first day {o.StartDate.ToString("dddd d MMMM yyyy", Gb)}, {WorkflowMailer.Enc(o.ReportLocation)})" +
+                (letter ? " and the appointment letter was issued with the offer's terms." : ". Please issue the appointment letter.") +
+                " Check the first-day details and the education certificates required; you can change them until the letter is signed.",
+                links.Onboarding(o.Id), "Open the onboarding", ct);
+            return o.Id;
+        }
+        finally
+        {
+            _systemActor = null;
+        }
     }
 
     /// <summary>The hourly catch-up: inductions whose last task was verified before the start date close on that date.</summary>

@@ -81,17 +81,22 @@ Every function GREL does not use, and **every new function**, has a switch here.
 | Applicants can undo a withdrawal | a withdrawal is final; there is no *Undo my withdrawal* button |
 | Leave | My leave, Leave and Leave setup are hidden and nobody can apply or approve; requests and balances are kept |
 | Separations | no menu link, Home tasks, *Leaving GREL?* card on My profile or section on employee records, and nobody can record or approve one. Separations already approved still complete on their date. |
+| Background checks (**on** by default: GREL already uses it) | no *Background checks* tab on the hiring case, no checks are opened when hiring starts, and offers never wait for them. Checks already recorded are kept. **On:** since 1 Dec 2026 an offer can be sent while checks are still pending (the page says how many); only a **failed** check stops it. |
 | Move stages on automatically | someone presses the button at each step. **On:** a stage moves to the next by itself once everything it needs is in (below). |
 
 **Move stages on automatically** (1 December 2026). When it is on:
 
 | Stage | Moves on by itself when | Recorded as |
 |---|---|---|
+| Vacancy | the Managing Director gives the last approval on a request: the vacancy is created as a **Draft** from everything on the request, owned by the Recruitment Officer who reviewed it, who is emailed to check and publish it | *Created automatically* by **System** |
 | Shortlisting | the recruiter recommends *shortlist* and the Head of Department agrees. The applicant gets the usual *shortlisted* email. | *Shortlisted* by **System** |
 | Interview scores | every panel member who took part has submitted a scorecard (every criterion rated, concerns given when not recommending), and quorum is met when the session requires it. The panel, HOD and the vacancy's Recruitment Officer get the usual emails, and hiring can start. | *Validated automatically* |
+| Onboarding | the candidate accepts the offer: onboarding starts with the start form's defaults (the offer's start date, 08:00, the site's HR office, the reporting manager as contact) and the appointment letter is issued with the offer's terms. The Recruitment Officer is emailed and can change the first-day details, the education certificates required, or revise the letter until it is signed. | *Started* and *Letter issued* by **GRSMS** |
 | Induction | every induction task is done or not needed and verified, and the start date has come | *Induction completed* by **GRSMS** |
 
-What stays with people: rejections (*do not shortlist*, *not successful*), a disagreement between the recruiter and the HOD (the HR Manager override), the decision to proceed to hiring, and activation (it needs the staff number from payroll). A session that misses quorum keeps waiting for the Recruitment Officer, who reschedules or records attendance. Steps that were already complete when the switch was turned on are picked up within the hour.
+Already automatic, whatever the switch: a vacancy closes on its closing date; an advert goes live on its start date and closes on its end date; approving the hire drafts the offer; an unanswered offer expires; an onboarding moves to *Awaiting document verification* and *Ready for activation* as the documents come in and are verified.
+
+What stays with people: every approval and rejection (*do not shortlist*, *not successful*, HOD / MD decisions, advert reviews), a disagreement between the recruiter and the HOD (the HR Manager override), publishing a vacancy or advert, the decision to proceed to hiring, sending the offer, and activation (it needs the staff number from payroll). If a default fails a check (e.g. no Recruitment Officer on the request), nothing is created and the step is done by hand as before. A session that misses quorum keeps waiting for the Recruitment Officer, who reschedules or records attendance. Steps that were already complete when the switch was turned on are picked up within the hour.
 
 ---
 

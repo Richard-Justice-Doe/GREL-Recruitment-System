@@ -230,21 +230,34 @@ public class HiringServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_offer_needs_approval_cleared_checks_and_a_free_position()
+    public async Task An_offer_needs_approval_no_failed_check_and_a_free_position()
     {
         var app = await InterviewedAsync(_candidate, "Ama");
         AsRecruiter();
         Assert.False((await Run(s => s.SendOfferAsync(app, null, null, null, null))).Succeeded); // not approved yet
         await RecommendAsync(app); // approved by the Recruitment Officer
 
+        // 1 Dec 2026: pending checks no longer hold the offer back (the page says how many are pending); a failed one does.
         AsRecruiter();
-        var noChecks = await Run(s => s.SendOfferAsync(app, null, null, null, null));
-        Assert.Contains("background check", noChecks.Errors[0]);
         Assert.True((await Run(s => s.AddCheckAsync(app, CheckType.References, "Mr K. Owusu"))).Succeeded);
-        Assert.False((await Run(s => s.SendOfferAsync(app, null, null, null, null))).Succeeded); // still pending
+        var pending = (await Run(s => s.GetCaseAsync(app)))!;
+        Assert.True(pending.CanOffer);
+        Assert.Equal((true, 1), (pending.ChecksOn, pending.ChecksPending));
         var checkId = await Db(db => db.BackgroundChecks.Select(c => c.Id).FirstAsync());
         Assert.False((await Run(s => s.CompleteCheckAsync(checkId, CheckStatus.Concerns, null))).Succeeded); // notes needed
         Assert.True((await Run(s => s.CompleteCheckAsync(checkId, CheckStatus.Concerns, "Late twice in 2025; otherwise excellent"))).Succeeded);
+        Assert.True((await Run(s => s.AddCheckAsync(app, CheckType.CriminalRecord, "Police clearance"))).Succeeded);
+        var policeId = await Db(db => db.BackgroundChecks.OrderBy(c => c.Id).Select(c => c.Id).LastAsync());
+        Assert.True((await Run(s => s.CompleteCheckAsync(policeId, CheckStatus.Failed, "Record found"))).Succeeded);
+        Assert.Contains("failed", (await Run(s => s.SendOfferAsync(app, null, null, null, null))).Errors[0]);
+
+        // The Super Admin turns background checks off: the tab goes, checks are ignored, the offer can go.
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.BackgroundChecksModule] = "false" });
+        var off = (await Run(s => s.GetCaseAsync(app)))!;
+        Assert.Equal((false, false, true), (off.ChecksOn, off.CanRecordChecks, off.CanOffer));
+        Assert.False((await Run(s => s.AddCheckAsync(app, CheckType.References, "Another referee"))).Succeeded);
 
         Assert.False((await Run(s => s.SendOfferAsync(app, null, null, Today.AddDays(45), null))).Succeeded); // reply-by too far
         var sent = await Run(s => s.SendOfferAsync(app, null, null, null, "Probation: 6 months."));
@@ -259,6 +272,34 @@ public class HiringServiceTests : IAsyncLifetime
         AsRecruiter();
         Assert.Contains("position", (await Run(s => s.RecommendAsync(second, 8500, Today.AddDays(30), "Second best, a strong reserve."))).Errors[0]);
         Assert.Contains("position", (await Run(s => s.ProceedAsync([second]))).Errors[0]);
+    }
+
+    [Fact]
+    public async Task With_stages_moving_on_automatically_accepting_the_offer_starts_onboarding_with_the_letter()
+    {
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.AutoAdvanceModule] = "true" });
+        var app = await InterviewedAsync(_candidate, "Ama");
+        await RecommendAsync(app);
+        AsRecruiter();
+        Assert.True((await Run(s => s.AddCheckAsync(app, CheckType.References, "Mr K. Owusu"))).Succeeded); // still pending: no matter
+        var sent = await Run(s => s.SendOfferAsync(app, null, Today.AddDays(20), null, "Probation: 6 months. Benefits as per GREL policy."));
+        Assert.True(sent.Succeeded, string.Join(" ", sent.Errors));
+
+        As(_candidate, Roles.Candidate);
+        Assert.True((await Run(s => s.RespondToOfferAsync(app, true, null))).Succeeded);
+
+        // Onboarding started by the system, on the RO's behalf, with the letter issued from the offer's terms.
+        var o = await Db(db => db.Onboardings.Include(x => x.Actions).SingleAsync(x => x.JobApplicationId == app));
+        Assert.Equal(Today.AddDays(20), o.StartDate);
+        Assert.NotNull(o.LetterIssuedAt);
+        Assert.Contains("Probation: 6 months", o.LetterTerms);
+        Assert.Equal(Grsms.Domain.Onboarding.OnboardingStatus.AwaitingEmployeeSubmission, o.Status);
+        Assert.All(o.Actions, a => Assert.Equal("GRSMS", a.ActorName));
+        var mail = _db.SentEmails();
+        Assert.Contains(mail, m => m.Contains("To: ro@grel.test") && m.Contains("started automatically"));
+        Assert.Contains(mail, m => m.Contains("To: ama@mail.test") && m.Contains("appointment letter"));
     }
 
     [Fact]
@@ -442,17 +483,15 @@ public class HiringServiceTests : IAsyncLifetime
         As(_hod, Roles.HeadOfDepartment);
         Assert.Equal(OfferStatus.Draft, (await Run(s => s.GetOfferLetterAsync(app)))!.Status);
 
-        // The recruiter edits it while the checks are still to do (sending waits for them), within the approved salary.
+        // The recruiter edits it; since 1 Dec 2026 it can be sent while checks are still pending.
         AsRecruiter();
         var caseBefore = (await Run(s => s.GetCaseAsync(app)))!;
         Assert.True(caseBefore.CanEditOffer);
-        Assert.False(caseBefore.CanOffer);
+        Assert.True(caseBefore.CanOffer);
         Assert.Equal(draft.Number, caseBefore.OfferDraft!.Number);
         Assert.True((await Run(s => s.SaveOfferDraftAsync(app, 8000, null, null, "Probation: 3 months."))).Succeeded);
-        Assert.Contains("background check", (await Run(s => s.SendOfferAsync(app, null, null, null, null))).Errors[0]);
 
         // One click: the draft is sent as saved, same record and number.
-        await ClearedCheckAsync(app);
         Assert.True((await Run(s => s.SendOfferAsync(app, null, null, null, null))).Succeeded);
         var sent = await Db(db => db.Offers.SingleAsync());
         Assert.Equal((draft.Id, draft.Number, OfferStatus.Sent, 0m, "Probation: 3 months."), (sent.Id, sent.Number, sent.Status, sent.MonthlySalary, sent.Terms));

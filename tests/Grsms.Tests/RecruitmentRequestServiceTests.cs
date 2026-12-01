@@ -347,6 +347,31 @@ public class RecruitmentRequestServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task With_stages_moving_on_automatically_the_mds_approval_creates_the_vacancy_draft()
+    {
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.AutoAdvanceModule] = "true" });
+        var id = await AtRoStageAsync();
+        AsRo1();
+        Assert.True((await Decide(id, ReviewDecision.Approve, RecruitmentRequestStatus.RecruitmentReview)).Succeeded);
+        As(_md, Roles.ManagingDirector);
+        Assert.True((await Decide(id, ReviewDecision.Approve, RecruitmentRequestStatus.MdApproval)).Succeeded);
+
+        // A Draft vacancy from the request, owned by the reviewing Recruitment Officer, who is asked to check and publish it.
+        using (var scope = _db.NewScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Grsms.Infrastructure.Persistence.ApplicationDbContext>();
+            var v = await db.Vacancies.Include(x => x.Actions).SingleAsync(x => x.RecruitmentRequestId == id);
+            Assert.Equal((Grsms.Domain.Vacancies.VacancyStatus.Draft, _ro1), (v.Status, v.RecruiterUserId));
+            Assert.Contains(v.Actions, a => a.ActorName == "System" && a.Comments!.Contains("automatically"));
+        }
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: ro1@grel.test") && m.Contains("check and publish"));
+        AsRo1();
+        Assert.False((await Details(id))!.CanCreateVacancy); // already there
+    }
+
+    [Fact]
     public async Task A_request_raised_by_the_hod_is_signed_off_by_them_and_goes_straight_to_the_recruitment_officer()
     {
         AsHod();

@@ -45,6 +45,42 @@ public class VacancyService(
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     private bool IsRecruiter => scope.IsInRole(Roles.RecruitmentOfficer);
+
+    /// <summary>1 Dec 2026: true while the system creates a vacancy by itself (see <see cref="CreateAutomaticallyAsync"/>).</summary>
+    private bool _system;
+
+    /// <summary>
+    /// 1 Dec 2026 ("Move stages on automatically"): the Managing Director has given the last approval, so the vacancy is created as a
+    /// Draft from everything on the request, owned by the Recruitment Officer who reviewed it. They check it and publish it (publishing
+    /// stays a person's decision). Returns the vacancy id, or null when it was not created (switch off, no Recruitment Officer on the
+    /// request, or the carried-over details need correcting: then the Recruitment Officer creates it by hand as before).
+    /// </summary>
+    public async Task<int?> CreateAutomaticallyAsync(int recruitmentRequestId, CancellationToken ct = default)
+    {
+        if (!settings.GetBool(Domain.Settings.SettingCatalogue.AutoAdvanceModule)) return null;
+        var request = await requests.GetByIdAsync(recruitmentRequestId, ct);
+        if (request?.AssignedRecruiterUserId is not { } owner) return null;
+        _system = true;
+        try
+        {
+            var form = await GetNewFormAsync(recruitmentRequestId, ct);
+            if (!form.Succeeded) return null;
+            form.Value!.OwnerUserId = owner;
+            var created = await CreateAsync(form.Value, ct);
+            if (!created.Succeeded) return null;
+            var v = (await vacancies.GetByIdAsync(created.Value, ct))!;
+            await mailer.ToUserAsync(owner, $"{v.VacancyNumber} created: check and publish",
+                $"Recruitment request <b>{WorkflowMailer.Enc(request.RequestNumber)}</b> is fully approved, so vacancy <b>{WorkflowMailer.Enc(v.VacancyNumber)}</b> " +
+                $"({WorkflowMailer.Enc(v.JobTitle)}) was created automatically from it, closing {v.ClosingDate:dd MMM yyyy}." +
+                WorkflowMailer.NextStep("Vacancy created", "Check the vacancy and publish it", "Recruitment Officer"),
+                links.Vacancy(v.Id), $"Open vacancy {v.VacancyNumber}", ct);
+            return v.Id;
+        }
+        finally
+        {
+            _system = false;
+        }
+    }
     private bool IsManager => VacancyWorkflow.ManagerRoles.Any(scope.IsInRole);
 
     // ===================================================================== Lists and counts
@@ -293,7 +329,8 @@ public class VacancyService(
             StatusChangedAt = now
         };
         Apply(form, v);
-        v.RecordStep(VacancyAction.Created, VacancyStatus.Draft, scope.UserId, scope.UserName, $"Created from request {request.RequestNumber}", now);
+        v.RecordStep(VacancyAction.Created, VacancyStatus.Draft, _system ? null : scope.UserId, _system ? "System" : scope.UserName,
+            $"Created {(_system ? "automatically " : "")}from request {request.RequestNumber}", now);
 
         vacancies.Add(v);
         await unitOfWork.SaveChangesAsync(ct);
@@ -471,10 +508,10 @@ public class VacancyService(
     /// <summary>Checks a new vacancy may be created from this request: Recruitment Officer, request visible and approved, no vacancy yet.</summary>
     private async Task<(RecruitmentRequest? Request, string? Error)> LoadRequestForNewVacancyAsync(int requestId, CancellationToken ct)
     {
-        if (!IsRecruiter) return (null, "Only a Recruitment Officer can create vacancies.");
+        if (!IsRecruiter && !_system) return (null, "Only a Recruitment Officer can create vacancies.");
 
         var request = await requests.GetByIdAsync(requestId, ct);
-        if (request is null || !AccessScope.CanSee(await scope.VisibilityAsync(ct), request.DepartmentId, request.RequestedByUserId))
+        if (request is null || (!_system && !AccessScope.CanSee(await scope.VisibilityAsync(ct), request.DepartmentId, request.RequestedByUserId)))
             return (null, "Recruitment request not found.");
         if (request.Status != RecruitmentRequestStatus.Approved)
             return (null, "A vacancy can only be created from a fully approved recruitment request.");

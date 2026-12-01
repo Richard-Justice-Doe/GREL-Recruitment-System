@@ -20,14 +20,8 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
     public const string AdminEmail = "admin@grel.test";
     public const string AdminPassword = "Admin#Pass2026";
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly TestStore _store = new(); // 1 Dec 2026: SQLite, or MySQL when GRSMS_TEST_MYSQL is set
     public string MailFolder { get; } = Path.Combine(Path.GetTempPath(), "grsms-test-mail-" + Guid.NewGuid().ToString("N"));
-
-    public GrsmsWebFactory()
-    {
-        _connection.Open();
-        TestDatabase.CreateSchema(_connection);
-    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -61,7 +55,7 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            TestDatabase.UseSqlite(services, _connection);
+            _store.Use(services);
             // 13 Nov 2026: no browser in the tests; the real renderer is tested on its own (ChromiumPdfRendererTests).
             services.RemoveAll<Grsms.Application.Common.Interfaces.IPdfRenderer>();
             services.AddSingleton<Grsms.Application.Common.Interfaces.IPdfRenderer>(Pdf);
@@ -86,7 +80,7 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        _connection.Dispose();
+        _store.Dispose();
         if (Directory.Exists(MailFolder)) Directory.Delete(MailFolder, recursive: true);
     }
 }

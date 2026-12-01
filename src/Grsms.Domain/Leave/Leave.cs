@@ -89,7 +89,10 @@ public enum LeaveAction
     [Display(Name = "Approved")] Approved,
     [Display(Name = "Rejected")] Rejected,
     [Display(Name = "Cancelled")] Cancelled,
-    [Display(Name = "Recalled")] Recalled
+    [Display(Name = "Recalled")] Recalled,
+
+    /// <summary>The approver left GREL: the request moved on to HR (or was cancelled because the employee left).</summary>
+    [Display(Name = "Moved on: someone left GREL")] Reassigned
 }
 
 /// <summary>

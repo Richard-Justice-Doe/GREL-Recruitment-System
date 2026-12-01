@@ -225,13 +225,14 @@ public class MovementService(
     private async Task<Func<EmployeeMovement, bool>> VisibleAsync(CancellationToken ct)
     {
         if (me.UserId is not { } uid || !IsOn) return _ => false; // switched off: nothing is seen, so nothing can be decided
-        if (MayViewAll) return _ => true;
+        // One's own movement: only once fully approved, even for HR and Heads of Department (1 Dec 2026).
+        if (MayViewAll) return m => m.EmployeeUserId == uid ? IsApproved(m.Status) : true;
         var hodDepts = await scope.HodDepartmentIdsAsync(ct);
         var approveHr = MayApproveHr;
         var approveMd = MayApproveMd;
-        return m => hodDepts.Contains(m.DepartmentId) || hodDepts.Contains(m.ToDepartmentId) || m.RaisedByUserId == uid || m.HodUserId == uid
-                    || (approveHr && m.Status == MovementStatus.HrApproval) || (approveMd && m.Status == MovementStatus.MdApproval)
-                    || (m.EmployeeUserId == uid && IsApproved(m.Status));
+        return m => m.EmployeeUserId == uid ? IsApproved(m.Status)
+                    : hodDepts.Contains(m.DepartmentId) || hodDepts.Contains(m.ToDepartmentId) || m.RaisedByUserId == uid || m.HodUserId == uid
+                      || (approveHr && m.Status == MovementStatus.HrApproval) || (approveMd && m.Status == MovementStatus.MdApproval);
     }
 
     private static bool IsApproved(MovementStatus s) => s is MovementStatus.Approved or MovementStatus.Effected or MovementStatus.Ended;

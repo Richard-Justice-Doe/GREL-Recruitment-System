@@ -44,7 +44,8 @@ public enum MovementAction
     [Display(Name = "Rejected")] Rejected,
     [Display(Name = "Cancelled")] Cancelled,
     [Display(Name = "Put into effect")] Effected,
-    [Display(Name = "Acting appointment ended")] ActingEnded
+    [Display(Name = "Acting appointment ended")] ActingEnded,
+    [Display(Name = "Moved on: the Head of Department left GREL")] Reassigned
 }
 
 /// <summary>

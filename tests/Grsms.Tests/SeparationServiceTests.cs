@@ -196,6 +196,83 @@ public class SeparationServiceTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task When_a_manager_leaves_what_waits_for_them_moves_to_HR_and_their_later_leave_is_cancelled()
+    {
+        await SetUpAsync();
+        var kofi = await _db.CreateUserAsync("kofi@grel.test", Apm, Roles.Employee);
+        var (waiting, ownLater, movement) = await Db(async db =>
+        {
+            var k = new Employee
+            {
+                EmployeeNumber = "GREL-S2", UserId = kofi, PositionTitle = "Assistant", DepartmentId = Apm, SiteId = 2, ReportsToUserId = _ama,
+                EmploymentType = EmploymentType.Permanent, HireDate = Today.AddYears(-1), Status = EmployeeStatus.Active, StatusChangedAt = DateTime.UtcNow
+            };
+            db.Employees.Add(k);
+            await db.SaveChangesAsync();
+            Grsms.Domain.Leave.LeaveRequest Leave(int employeeId, string userId, string number, DateOnly start, Grsms.Domain.Leave.LeaveStatus status, string? manager) => new()
+            {
+                Number = number, EmployeeId = employeeId, EmployeeUserId = userId, EmployeeName = number, EmployeeNumber = number, DepartmentId = Apm, LeaveTypeId = 1,
+                StartDate = start, EndDate = start.AddDays(1), Days = 2, Status = status, ManagerUserId = manager, RaisedByUserId = userId, StatusChangedAt = DateTime.UtcNow
+            };
+            var w = Leave(k.Id, kofi, "LV-W", Today.AddDays(20), Grsms.Domain.Leave.LeaveStatus.ManagerApproval, _ama);
+            var o = Leave(_amaId, _ama, "LV-O", Today.AddDays(40), Grsms.Domain.Leave.LeaveStatus.Approved, _hod);
+            var m = new EmployeeMovement
+            {
+                Number = "MOV-W", EmployeeId = k.Id, EmployeeUserId = kofi, EmployeeName = "Kofi", EmployeeNumber = "GREL-S2", Type = MovementType.Promotion,
+                DepartmentId = Apm, FromPositionTitle = "Assistant", ToPositionTitle = "Officer", FromDepartmentId = Apm, ToDepartmentId = Apm, FromSiteId = 2, ToSiteId = 2,
+                EffectiveDate = Today.AddDays(30), Reason = "Promotion after review.", Status = MovementStatus.HodApproval, HodUserId = _ama, RaisedByUserId = _hod,
+                StatusChangedAt = DateTime.UtcNow
+            };
+            db.AddRange(w, o, m);
+            await db.SaveChangesAsync();
+            return (w.Id, o.Id, m.Id);
+        });
+
+        AsHrManager();
+        var id = await RaiseAsync(new SeparationForm
+        {
+            EmployeeId = _amaId, Type = SeparationType.Retirement, NoticeDate = Today.AddDays(-30), LastWorkingDay = Today.AddDays(-1), Reason = "Retires at 60 this month."
+        });
+        AsMd();
+        await ApproveAsync(id);
+        Assert.Equal(SeparationStatus.Completed, (await SeparationAsync(id)).Status);
+
+        var leaves = await Db(db => db.LeaveRequests.ToDictionaryAsync(l => l.Id, l => l.Status));
+        Assert.Equal(Grsms.Domain.Leave.LeaveStatus.HrApproval, leaves[waiting]); // Kofi's leave no longer waits for Ama
+        Assert.Equal(Grsms.Domain.Leave.LeaveStatus.Cancelled, leaves[ownLater]); // Ama's leave after her last day
+        Assert.Equal(MovementStatus.HrApproval, (await Db(db => db.EmployeeMovements.SingleAsync(m => m.Id == movement))).Status);
+    }
+
+    [Fact]
+    public async Task A_head_of_department_cannot_see_their_own_dismissal_until_it_is_approved()
+    {
+        await SetUpAsync();
+        var hodEmployee = await Db(async db =>
+        {
+            var e = new Employee
+            {
+                EmployeeNumber = "GREL-H1", UserId = _hod, PositionTitle = "Head of APM", DepartmentId = Apm, SiteId = 2, EmploymentType = EmploymentType.Permanent,
+                HireDate = Today.AddYears(-5), Status = EmployeeStatus.Active, StatusChangedAt = DateTime.UtcNow
+            };
+            db.Employees.Add(e);
+            await db.SaveChangesAsync();
+            return e.Id;
+        });
+        AsHrManager();
+        var id = await RaiseAsync(new SeparationForm
+        {
+            EmployeeId = hodEmployee, Type = SeparationType.Dismissal, NoticeDate = Today, LastWorkingDay = Today.AddDays(30), Reason = "Decision of the disciplinary committee."
+        });
+        AsHod();
+        Assert.Null(await RunSep(s => s.GetAsync(id))); // their own department, but their own case
+        Assert.DoesNotContain(await RunSep(s => s.SearchAsync(new SeparationFilter { Tab = "all" })), r => r.Id == id);
+        AsMd();
+        await ApproveAsync(id);
+        AsHod();
+        Assert.True((await RunSep(s => s.GetAsync(id)))!.IsOwn); // once approved, with the letter
+    }
+
+    [Fact]
     public async Task Leaving_cancels_open_movements_and_nothing_shows_while_the_Super_Admin_has_Separations_off()
     {
         await SetUpAsync();

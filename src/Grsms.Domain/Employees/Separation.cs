@@ -56,7 +56,8 @@ public enum SeparationAction
     [Display(Name = "Rejected")] Rejected,
     [Display(Name = "Withdrawn or cancelled")] Cancelled,
     [Display(Name = "Exit checklist updated")] ChecklistUpdated,
-    [Display(Name = "Left GREL")] Completed
+    [Display(Name = "Left GREL")] Completed,
+    [Display(Name = "Moved on: the Head of Department left GREL")] Reassigned
 }
 
 /// <summary>

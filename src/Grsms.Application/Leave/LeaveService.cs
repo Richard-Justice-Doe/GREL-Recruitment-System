@@ -112,8 +112,10 @@ public class LeaveService(
     /// <summary>The stage-1 approver of an employee: their line manager, or the Head of their department. Null when none (or themself).</summary>
     private async Task<string?> ManagerOfAsync(Employee e, CancellationToken ct)
     {
-        var manager = e.ReportsToUserId ?? (await departments.GetByIdAsync(e.DepartmentId, ct))?.HeadOfDepartmentUserId;
-        return manager == e.UserId ? null : manager;
+        // A line manager or Head who has left (account switched off) is skipped: the request must never wait for nobody.
+        foreach (var candidate in new[] { e.ReportsToUserId, (await departments.GetByIdAsync(e.DepartmentId, ct))?.HeadOfDepartmentUserId })
+            if (candidate is not null && candidate != e.UserId && await users.IsActiveStaffAsync(candidate, ct)) return candidate;
+        return null;
     }
 
     private async Task<Func<LeaveRequest, bool>> VisibleAsync(CancellationToken ct)
@@ -201,6 +203,19 @@ public class LeaveService(
         (await BalancesAsync(e, year, ct)).Join(await types.ListAsync(t => t.IsActive, ct), b => b.LeaveTypeId, t => t.Id,
             (b, t) => new LeaveTypeOption(t.Id, t.Name, t.HasBalance, t.HasBalance ? b.Available : null, t.DocumentAfterDays, t.Paid)).ToList();
 
+    /// <summary>
+    /// The Leave tab of an employee's record: this year's balances and their latest requests, for HR, the employee's line
+    /// manager or Head of Department, and the employee themself. Null when Leave is off or the viewer may not see it.
+    /// </summary>
+    public async Task<MyLeaveDto?> ForEmployeeAsync(int employeeId, CancellationToken ct = default)
+    {
+        if (!IsOn || me.UserId is not { } uid || await employees.GetByIdAsync(employeeId, ct) is not { } e) return null;
+        var may = MayManage || e.UserId == uid || e.ReportsToUserId == uid || (await scope.HodDepartmentIdsAsync(ct)).Contains(e.DepartmentId);
+        if (!may) return null;
+        var latest = (await requests.ListAsync(r => r.EmployeeId == e.Id, ct)).OrderByDescending(r => r.StartDate).Take(10);
+        return new MyLeaveDto(e.Id, Today.Year, e.Status == EmployeeStatus.Separated ? [] : await BalancesAsync(e, Today.Year, ct), await RowsAsync(latest, [], ct));
+    }
+
     /// <summary>HR's balances page: the active types that have a balance.</summary>
     public async Task<IReadOnlyList<LeaveType>> TypeOptionsForHrAsync(CancellationToken ct = default) =>
         MayManage ? (await types.ListAsync(t => t.IsActive && t.HasBalance, ct)).OrderBy(t => t.SortOrder).ToList() : [];
@@ -222,11 +237,49 @@ public class LeaveService(
         var names = await users.GetDisplayNamesAsync(staff.Select(e => e.UserId), ct);
         var deptNames = (await departments.ListAsync(ct: ct)).ToDictionary(d => d.Id, d => d.Name);
         var gradeNames = (await grades.ListAsync(ct: ct)).ToDictionary(g => g.Id, g => g.Code);
-        var rows = new List<LeaveBalanceRowDto>();
+
+        // Everything in a few queries (500+ staff): this year's and last year's rows, the requests of both years, and the grade days.
+        // Missing rows are created together and saved once, with the same rules as BalanceRowAsync.
+        var ids = staff.Select(e => e.Id).ToHashSet();
+        var rowsByEmployee = (await balances.ListAsync(b => b.LeaveTypeId == t.Id && (b.Year == year || b.Year == year - 1), ct))
+            .Where(b => ids.Contains(b.EmployeeId)).ToLookup(b => (b.EmployeeId, b.Year));
+        var reqs = (await requests.ListAsync(r => r.LeaveTypeId == t.Id && (r.StartDate.Year == year || r.StartDate.Year == year - 1), ct))
+            .Where(r => ids.Contains(r.EmployeeId) && LeaveWorkflow.Counts(r.Status)).ToLookup(r => (r.EmployeeId, r.StartDate.Year));
+        var byGrade = t.DaysByGrade ? (await gradeDays.ListAsync(x => x.LeaveTypeId == t.Id, ct)).ToDictionary(x => x.GradeId, x => x.Days) : [];
+        (decimal Taken, decimal Booked) Used(int employeeId, int y) =>
+            (reqs[(employeeId, y)].Where(r => !LeaveWorkflow.IsPending(r.Status)).Sum(r => r.Days), reqs[(employeeId, y)].Where(r => LeaveWorkflow.IsPending(r.Status)).Sum(r => r.Days));
+
+        var current = new Dictionary<int, LeaveBalance>();
+        var created = false;
         foreach (var e in staff)
-            rows.Add(new(e.Id, names.GetValueOrDefault(e.UserId, e.EmployeeNumber), e.EmployeeNumber, deptNames.GetValueOrDefault(e.DepartmentId, ""),
-                e.GradeId is { } g ? gradeNames.GetValueOrDefault(g) : null, await BalanceAsync(e, t, year, null, ct)));
-        return rows.OrderBy(r => r.DepartmentName).ThenBy(r => r.EmployeeName).ToList();
+        {
+            if (!t.HasBalance) continue;
+            if (rowsByEmployee[(e.Id, year)].FirstOrDefault() is { } found) { current[e.Id] = found; continue; }
+            decimal carry = 0;
+            if (t.MaxCarryForwardDays > 0 && rowsByEmployee[(e.Id, year - 1)].FirstOrDefault() is { } prev)
+            {
+                var (taken, booked) = Used(e.Id, year - 1);
+                carry = Math.Clamp(prev.Entitled + prev.CarriedForward + prev.Adjusted - taken - booked, 0, t.MaxCarryForwardDays);
+            }
+            var entitled = e.GradeId is { } gid && byGrade.TryGetValue(gid, out var d) ? d : t.DaysPerYear;
+            var row = new LeaveBalance { EmployeeId = e.Id, LeaveTypeId = t.Id, Year = year, Entitled = entitled, CarriedForward = carry };
+            balances.Add(row);
+            current[e.Id] = row;
+            created = true;
+        }
+        if (created) await SaveAsync(ct);
+
+        return staff.Select(e =>
+        {
+            var (taken, booked) = Used(e.Id, year);
+            var b = current.GetValueOrDefault(e.Id);
+            var dto = b is null
+                ? new LeaveBalanceDto(t.Id, t.Name, false, t.Paid, 0, 0, 0, null, taken, booked, 0)
+                : new LeaveBalanceDto(t.Id, t.Name, true, t.Paid, b.Entitled, b.CarriedForward, b.Adjusted, b.AdjustmentNote, taken, booked,
+                    b.Entitled + b.CarriedForward + b.Adjusted - taken - booked);
+            return new LeaveBalanceRowDto(e.Id, names.GetValueOrDefault(e.UserId, e.EmployeeNumber), e.EmployeeNumber, deptNames.GetValueOrDefault(e.DepartmentId, ""),
+                e.GradeId is { } g ? gradeNames.GetValueOrDefault(g) : null, dto);
+        }).OrderBy(r => r.DepartmentName).ThenBy(r => r.EmployeeName).ToList();
     }
 
     /// <summary>HR adjusts a balance (+ or - days, with a reason), e.g. the opening balance of someone hired before GRSMS.</summary>
@@ -408,7 +461,7 @@ public class LeaveService(
             Clashes = own ? [] : await ClashesAsync(r, ct),
             IsOwn = own, CanDecide = decideProblem is null, DecideBlockedReason = wouldDecide ? decideProblem : null,
             CanCancel = r.StartDate > Today && (LeaveWorkflow.IsPending(r.Status) || r.Status == LeaveStatus.Approved) && (own || MayManage),
-            CanRecall = MayManage && !own && r.Status == LeaveStatus.Approved && r.StartDate < Today && r.EndDate >= Today
+            CanRecall = MayManage && !own && r.Status == LeaveStatus.Approved && r.StartDate <= Today && r.EndDate >= Today
         };
     }
 
@@ -522,7 +575,7 @@ public class LeaveService(
         if (!MayManage) return Result.Failure("Only HR recalls staff from leave.");
         if (await requests.GetByIdAsync(id, ct) is not { } r) return Result.Failure("Leave request not found.");
         if (r.EmployeeUserId == me.UserId) return Result.Failure("You cannot recall yourself.");
-        if (r.Status != LeaveStatus.Approved || r.StartDate >= Today || r.EndDate < Today) return Result.Failure("Only leave that is running can be recalled.");
+        if (r.Status != LeaveStatus.Approved || r.StartDate > Today || r.EndDate < Today) return Result.Failure("Only leave that is running can be recalled.");
         reason = Clean(reason);
         if (reason is null || reason.Length < 5) return Result.Failure("Say why the employee is recalled.");
         if (backOn is not { } back || back <= r.StartDate || back > r.EndDate) return Result.Failure("Enter the day the employee is back at work (after the first day, up to the last).");

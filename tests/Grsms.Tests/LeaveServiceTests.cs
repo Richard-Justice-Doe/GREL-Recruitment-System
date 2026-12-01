@@ -166,6 +166,32 @@ public class LeaveServiceTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task When_the_line_manager_has_left_leave_goes_to_the_head_and_the_record_shows_leave_to_the_right_people()
+    {
+        await SetUpAsync();
+        using (var scope = _db.NewScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Grsms.Infrastructure.Identity.ApplicationUser>>();
+            var boss = (await users.FindByIdAsync(_boss))!;
+            boss.IsActive = false; // the boss has left
+            await users.UpdateAsync(boss);
+        }
+        AsEsi();
+        var id = await ApplyAsync(Form(Annual, Monday, Monday.AddDays(1)));
+        Assert.Equal((LeaveStatus.ManagerApproval, _hod), ((await RequestAsync(id)).Status, (await RequestAsync(id)).ManagerUserId));
+
+        // The Leave tab of Esi's record: herself, her Head and HR; not a colleague.
+        Assert.NotNull(await RunLeave(s => s.ForEmployeeAsync(_esiId)));
+        As(_hod, Roles.HeadOfDepartment);
+        Assert.Single((await RunLeave(s => s.ForEmployeeAsync(_esiId)))!.Requests);
+        AsHrManager();
+        Assert.NotNull(await RunLeave(s => s.ForEmployeeAsync(_esiId)));
+        var colleague = await _db.CreateUserAsync("colleague@grel.test", Apm, Roles.Employee);
+        As(colleague, Roles.Employee);
+        Assert.Null(await RunLeave(s => s.ForEmployeeAsync(_esiId)));
+    }
+
+    [Fact]
     public async Task HR_records_leave_approved_at_once_recalls_running_leave_and_nothing_shows_while_Leave_is_off()
     {
         await SetUpAsync();

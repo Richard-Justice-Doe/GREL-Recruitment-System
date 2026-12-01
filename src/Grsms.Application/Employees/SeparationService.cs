@@ -40,6 +40,7 @@ public class SeparationService(
     IRepository<Employee> employees,
     IRepository<EmployeeAssignment> assignments,
     IRepository<EmployeeMovement> movements,
+    IRepository<Grsms.Domain.Leave.LeaveRequest> leaveRequests,
     IRepository<Department> departments,
     IEmployeeAccounts accounts,
     IUserDirectory users,
@@ -192,13 +193,15 @@ public class SeparationService(
     private async Task<Func<Separation, bool>> VisibleAsync(CancellationToken ct)
     {
         if (me.UserId is not { } uid || !IsOn) return _ => false;
-        if (MayViewAll) return _ => true;
+        // One's own separation: only one's own resignation, or once fully approved, even for HR and Heads of Department.
+        bool Own(Separation s) => s.RaisedByUserId == uid || IsApproved(s.Status);
+        if (MayViewAll) return s => s.EmployeeUserId == uid ? Own(s) : true;
         var hodDepts = await scope.HodDepartmentIdsAsync(ct);
         var approveHr = MayApproveHr;
         var approveMd = MayApproveMd;
-        return s => hodDepts.Contains(s.DepartmentId) || s.RaisedByUserId == uid || s.HodUserId == uid
-                    || (approveHr && s.Status == SeparationStatus.HrApproval) || (approveMd && s.Status == SeparationStatus.MdApproval)
-                    || (s.EmployeeUserId == uid && IsApproved(s.Status));
+        return s => s.EmployeeUserId == uid ? Own(s)
+                    : hodDepts.Contains(s.DepartmentId) || s.RaisedByUserId == uid || s.HodUserId == uid
+                      || (approveHr && s.Status == SeparationStatus.HrApproval) || (approveMd && s.Status == SeparationStatus.MdApproval);
     }
 
     private static bool IsApproved(SeparationStatus s) => s is SeparationStatus.Approved or SeparationStatus.Completed;
@@ -480,7 +483,8 @@ public class SeparationService(
 
     /// <summary>
     /// The employee leaves: status Separated (left on the last working day), the open job history line closes on that day, open
-    /// movements are cancelled, and the account can no longer sign in. Saved here; true when it worked.
+    /// movements and leave after the last day are cancelled, approvals waiting for them move on to HR, and the account can no
+    /// longer sign in. Saved here; true when it worked.
     /// </summary>
     private async Task<bool> CompleteAsync(Separation s, string? actorId, string actorName, CancellationToken ct)
     {
@@ -496,6 +500,19 @@ public class SeparationService(
         foreach (var m in await movements.ListAsync(m => m.EmployeeId == e.Id, ct))
             if (MovementWorkflow.CanCancel(m.Status))
                 m.RecordStep(MovementAction.Cancelled, MovementStatus.Cancelled, actorId, actorName, $"The employee left GREL ({s.Number}).", now);
+
+        // Nothing may wait for someone who has left (1 Dec 2026): their own leave after the last day is cancelled, and what waits
+        // for their approval as line manager or Head of Department moves on to HR.
+        var left = $"{s.EmployeeName} left GREL ({s.Number}).";
+        foreach (var l in await leaveRequests.ListAsync(l => l.EmployeeId == e.Id && l.StartDate > s.LastWorkingDay, ct))
+            if (Grsms.Domain.Leave.LeaveWorkflow.IsPending(l.Status) || l.Status == Grsms.Domain.Leave.LeaveStatus.Approved)
+                l.RecordStep(Grsms.Domain.Leave.LeaveAction.Reassigned, Grsms.Domain.Leave.LeaveStatus.Cancelled, actorId, actorName, left, now);
+        foreach (var l in await leaveRequests.ListAsync(l => l.ManagerUserId == e.UserId && l.Status == Grsms.Domain.Leave.LeaveStatus.ManagerApproval, ct))
+            l.RecordStep(Grsms.Domain.Leave.LeaveAction.Reassigned, Grsms.Domain.Leave.LeaveStatus.HrApproval, actorId, actorName, left, now);
+        foreach (var m in await movements.ListAsync(m => m.HodUserId == e.UserId && m.Status == MovementStatus.HodApproval, ct))
+            m.RecordStep(MovementAction.Reassigned, MovementStatus.HrApproval, actorId, actorName, left, now);
+        foreach (var other in await separations.ListAsync(x => x.HodUserId == e.UserId && x.Status == SeparationStatus.HodApproval && x.Id != s.Id, ct))
+            other.RecordStep(SeparationAction.Reassigned, SeparationStatus.HrApproval, actorId, actorName, left, now);
         s.RecordStep(SeparationAction.Completed, SeparationStatus.Completed, actorId, actorName,
             $"Last working day {s.LastWorkingDay.ToString("d MMM yyyy", Gb)}", now);
         var saved = await SaveAsync(ct);

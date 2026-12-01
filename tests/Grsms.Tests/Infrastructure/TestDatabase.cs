@@ -51,7 +51,7 @@ public class TestCurrentUser : ICurrentUserService
 /// </summary>
 public sealed class TestDatabase : IDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly TestStore _store = new(); // 1 Dec 2026: SQLite, or MySQL when GRSMS_TEST_MYSQL is set
     public ServiceProvider Services { get; }
     public TestCurrentUser CurrentUser { get; } = new();
 
@@ -66,10 +66,6 @@ public sealed class TestDatabase : IDisposable
     /// <param name="configure">Phase 27: replaces services for one test (e.g. a virus scanner that refuses files).</param>
     public TestDatabase(int maxUploadMb = 10, Action<IServiceCollection>? configure = null)
     {
-        // An in-memory SQLite database lives only while this connection stays open.
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
-
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -91,7 +87,7 @@ public sealed class TestDatabase : IDisposable
         services.AddDataProtection();
         services.AddApplication();
         services.AddInfrastructure(config);
-        UseSqlite(services, _connection);
+        _store.Use(services);
         services.AddSingleton<ICurrentUserService>(CurrentUser);
         services.AddSingleton<IAppLinks, TestAppLinks>();
         services.RemoveAll<Grsms.Application.Ai.IAiClient>(); // docs/36: never a real AI provider in tests
@@ -103,7 +99,6 @@ public sealed class TestDatabase : IDisposable
 
         configure?.Invoke(services);
         Services = services.BuildServiceProvider();
-        CreateSchema(_connection);
     }
 
     /// <summary>Swaps the MySQL registration from AddInfrastructure for SQLite (keeping the audit interceptor).</summary>
@@ -156,7 +151,7 @@ public sealed class TestDatabase : IDisposable
     public void Dispose()
     {
         Services.Dispose();
-        _connection.Dispose();
+        _store.Dispose();
         try { if (Directory.Exists(TempFolder)) Directory.Delete(TempFolder, recursive: true); }
         catch (IOException) { /* a file still open on a slow machine; the OS temp cleaner will remove it */ }
     }

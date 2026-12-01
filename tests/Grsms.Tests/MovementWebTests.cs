@@ -73,7 +73,7 @@ public class MovementWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebF
         Assert.Matches(@"/Movements/Details/\d+", details);
         var page = await hr.GetStringAsync(details);
         Assert.Contains("Senior Storekeeper", page);
-        Assert.Contains("Waiting for the HR Manager", page); // department 1 has no Head of Department here
+        Assert.Contains("Waiting for the Managing Director", page); // 1 Dec 2026: raised by HR, straight to the MD
 
         var md = await SignedInAsync("mv.md@grel.test", Roles.ManagingDirector);
         Assert.Contains("Senior Storekeeper", await md.GetStringAsync("/Movements?tab=all"));

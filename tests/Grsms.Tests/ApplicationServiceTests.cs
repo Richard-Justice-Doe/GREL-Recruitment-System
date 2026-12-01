@@ -265,6 +265,19 @@ public class ApplicationServiceTests : IAsyncLifetime
         Assert.False(mine.CanUndoWithdrawal);
         Assert.Contains(mine.Timeline, t => t.What == "You took back your withdrawal");
 
+        // 1 Dec 2026: while the Super Admin has the function off, a withdrawal is final.
+        Assert.True((await Run(s => s.WithdrawAsync(id))).Succeeded);
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.UndoWithdrawalModule] = "false" });
+        Assert.False((await Run(s => s.GetMineAsync(id)))!.CanUndoWithdrawal);
+        Assert.False((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded);
+        Assert.DoesNotContain("undo", (await Run(s => s.GetApplyStatusAsync(advert))).Reason!, StringComparison.OrdinalIgnoreCase);
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.UndoWithdrawalModule] = "true" });
+        Assert.True((await Run(s => s.UndoWithdrawalAsync(id))).Succeeded);
+
         // Withdrawn again after the vacancy closed: no undo any more.
         Assert.True((await Run(s => s.WithdrawAsync(id))).Succeeded);
         await Db(async db => { (await db.Vacancies.FindAsync(vacancyId))!.Status = VacancyStatus.Closed; return await db.SaveChangesAsync(); });

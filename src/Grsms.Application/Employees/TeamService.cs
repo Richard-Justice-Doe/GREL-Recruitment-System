@@ -68,8 +68,12 @@ public class TeamService(
     OnboardingService onboarding,
     CelebrationService celebrations,
     EmployeePhotoService photos,
-    ProfileCompletionService completion)
+    ProfileCompletionService completion,
+    Settings.ISettingsStore settings)
 {
+    /// <summary>1 Dec 2026: the Super Admin's switch (System settings → Modules in use). Off: no menu link, no page.</summary>
+    public bool IsOn => settings.GetBool(Domain.Settings.SettingCatalogue.MyTeamModule);
+
     public const string Direct = "direct", Department = "department";
     /// <summary>Contracts ending within this many days are listed (the first contract alert goes out at 90 days).</summary>
     public const int ContractWindowDays = 90;
@@ -82,7 +86,7 @@ public class TeamService(
     /// <summary>For the menu: how many people I manage (direct reports plus my departments, counted once). Two small queries.</summary>
     public async Task<int> CountAsync(CancellationToken ct = default)
     {
-        if (me.UserId is not { } uid) return 0;
+        if (me.UserId is not { } uid || !IsOn) return 0;
         var (headed, hodDepts) = await ScopeAsync(uid, ct);
         return (await TeamAsync(uid, headed, hodDepts, ct)).Count;
     }
@@ -95,7 +99,7 @@ public class TeamService(
     /// <summary>The page. Null when I manage nobody.</summary>
     public async Task<TeamDashboardDto?> GetAsync(string? requestedScope, DateOnly today, CancellationToken ct = default)
     {
-        if (me.UserId is not { } uid) return null;
+        if (me.UserId is not { } uid || !IsOn) return null;
         var (headed, hodDepts) = await ScopeAsync(uid, ct);
 
         var everyone = (await TeamAsync(uid, headed, hodDepts, ct)).ToList();

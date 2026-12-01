@@ -24,7 +24,9 @@ public class ModuleSwitchWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
         await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?>
         {
             [SettingCatalogue.KnowledgeModule] = on ? "true" : "false",
-            [SettingCatalogue.ExecutiveModule] = on ? "true" : "false"
+            [SettingCatalogue.ExecutiveModule] = on ? "true" : "false",
+            [SettingCatalogue.MovementsModule] = on ? "true" : "false",
+            [SettingCatalogue.MyTeamModule] = on ? "true" : "false"
         });
     }
 
@@ -55,8 +57,9 @@ public class ModuleSwitchWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
         var home = await hrm.GetStringAsync("/");
         Assert.DoesNotContain("href=\"/Knowledge\"", home);
         Assert.DoesNotContain("href=\"/Executive\"", home);
+        Assert.DoesNotContain("href=\"/Movements\"", home); // 1 Dec 2026: new functions wait for the Super Admin
         Assert.DoesNotContain("Knowledge base", await hrm.GetStringAsync("/Administration"));
-        foreach (var path in new[] { "/Knowledge", "/Executive", "/KnowledgeAdmin" })
+        foreach (var path in new[] { "/Knowledge", "/Executive", "/KnowledgeAdmin", "/Movements", "/Team" })
             Assert.Contains("/Account/AccessDenied", (await hrm.GetAsync(path)).Headers.Location!.ToString());
         // The switches are on the System settings page (Super Admin), off by default.
         Assert.All(SettingCatalogue.All.Where(s => s.Group == SettingCatalogue.ModulesGroup), s => Assert.Equal("false", s.Default));
@@ -65,6 +68,8 @@ public class ModuleSwitchWebTests(GrsmsWebFactory factory) : IClassFixture<Grsms
         home = await hrm.GetStringAsync("/");
         Assert.Contains("href=\"/Knowledge\"", home);
         Assert.Contains("href=\"/Executive\"", home);
+        Assert.Contains("href=\"/Movements\"", home);
+        Assert.Equal(HttpStatusCode.OK, (await hrm.GetAsync("/Movements")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await hrm.GetAsync("/Knowledge")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await hrm.GetAsync("/Executive")).StatusCode);
     }

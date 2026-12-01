@@ -10,6 +10,7 @@ using Grsms.Domain.Onboarding;
 using Grsms.Domain.Organization;
 using Grsms.Domain.Recruitment;
 using Grsms.Domain.Security;
+using Grsms.Domain.Settings;
 using Microsoft.Extensions.Logging;
 using static Grsms.Application.Common.Text;
 
@@ -49,6 +50,7 @@ public class MovementService(
     INotificationCenter notifications,
     IAppLinks links,
     PersonnelFileService personnelFiles,
+    Settings.ISettingsStore settings,
     ILogger<MovementService> logger)
 {
     private const string ConflictMessage = "Someone else updated this movement at the same moment. Please reload the page and try again.";
@@ -62,13 +64,19 @@ public class MovementService(
     /// <summary>An acting appointment lasts at most 12 months.</summary>
     public const int MaxActingMonths = 12;
 
+    /// <summary>1 Dec 2026: the Super Admin's switch (System settings → Modules in use). Off: no menu, tasks, raising or deciding.</summary>
+    public bool IsOn => settings.GetBool(SettingCatalogue.MovementsModule);
+
     private bool MayViewAll => me.HasPermission(Permissions.ViewMovements) && me.HasPermission(Permissions.SeeAllDepartments);
-    public bool MayRaise => me.HasPermission(Permissions.RaiseMovements);
+    public bool MayRaise => IsOn && me.HasPermission(Permissions.RaiseMovements);
     private bool MayApproveHr => me.HasPermission(Permissions.ApproveMovementsHr);
     private bool MayApproveMd => me.HasPermission(Permissions.ApproveMovementsMd);
 
+    /// <summary>1 Dec 2026: raised by HR (an HR Manager or HR Administrator): goes straight to the Managing Director.</summary>
+    private bool RaisedByHr => MayApproveHr || me.IsInRole(Roles.HrAdministrator);
+
     /// <summary>Whether the Movements page is of any use to the current user (for the menu).</summary>
-    public bool MayUse => me.HasPermission(Permissions.ViewMovements) || MayRaise || MayApproveHr || MayApproveMd;
+    public bool MayUse => IsOn && (me.HasPermission(Permissions.ViewMovements) || MayRaise || MayApproveHr || MayApproveMd);
 
     // ===================================================================== Raising
 
@@ -187,8 +195,8 @@ public class MovementService(
         var now = DateTime.UtcNow;
         var hod = (await departments.GetByIdAsync(e.DepartmentId, ct))?.HeadOfDepartmentUserId;
         // 30 Nov 2026: the stages up to and including the raiser's own are skipped. Raised by the Head: HR → MD.
-        // Raised by HR (an HR Manager, who approves the HR stage): straight to the MD; the Head is told for information.
-        var byHr = MayApproveHr;
+        // Raised by HR (an HR Manager or HR Administrator, 1 Dec 2026): straight to the MD; the Head is told for information.
+        var byHr = RaisedByHr;
         var startsAtHod = !byHr && hod is not null && hod != e.UserId && hod != me.UserId;
         var n = await numbers.NextAsync($"MOV-{now.Year}", ct);
         m.Number = $"MOV-{now.Year}-{n:0000}";
@@ -216,7 +224,7 @@ public class MovementService(
 
     private async Task<Func<EmployeeMovement, bool>> VisibleAsync(CancellationToken ct)
     {
-        if (me.UserId is not { } uid) return _ => false;
+        if (me.UserId is not { } uid || !IsOn) return _ => false; // switched off: nothing is seen, so nothing can be decided
         if (MayViewAll) return _ => true;
         var hodDepts = await scope.HodDepartmentIdsAsync(ct);
         var approveHr = MayApproveHr;
@@ -269,7 +277,7 @@ public class MovementService(
     /// <summary>The approvals waiting for me (for My tasks and the Action Center), oldest first.</summary>
     public async Task<IReadOnlyList<MovementWorkItemDto>> MyWorkAsync(CancellationToken ct = default)
     {
-        if (me.UserId is not { } uid) return [];
+        if (me.UserId is not { } uid || !IsOn) return [];
         var open = await movements.ListAsync(m => (m.Status == MovementStatus.HodApproval && m.HodUserId == uid)
                                                   || (m.Status == MovementStatus.HrApproval && MayApproveHr)
                                                   || (m.Status == MovementStatus.MdApproval && MayApproveMd), ct);

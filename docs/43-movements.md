@@ -4,6 +4,8 @@
 
 A movement changes an employee's job: their position, grade, department, site, line manager or contract. It is raised, approved in three stages, and then put into effect on its date. The job history gets a new line; nothing is edited. Find it under *Employees → Movements*, or use **Raise movement** on an employee's record.
 
+**Switched off until the Super Admin turns it on** (*System settings → Modules in use → Movements*). Until then nobody sees it.
+
 **No salary or other money figure is recorded.** The letter says remuneration follows GREL's conditions of service.
 
 ## The five types
@@ -30,8 +32,8 @@ Raised ─► 1. Head of Department ─► 2. HR Manager ─► 3. Managing Dire
   | Raised by | Approved by |
   |---|---|
   | the Head of the employee's department | HR Manager → Managing Director |
-  | an HR Manager | Managing Director only. The Head of Department is emailed for information and can still open it. |
-  | anyone else (e.g. an HR Administrator) | Head of Department → HR Manager → Managing Director |
+  | HR: an HR Manager or HR Administrator | Managing Director only. The Head of Department is emailed for information and can still open it. |
+  | anyone else (e.g. a custom role given *Raise movements*) | Head of Department → HR Manager → Managing Director |
 
 * **Stage 1** is also skipped when the department has no Head, or when the employee *is* the Head.
 * Each approver is emailed and sees the movement under *My tasks* on the Home page.

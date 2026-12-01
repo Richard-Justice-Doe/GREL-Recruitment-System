@@ -71,6 +71,9 @@ public static class Policies
     public const string KnowledgeBase = nameof(KnowledgeBase); // docs/36 AI-7
     /// <summary>30 Nov 2026: the staff pages of Policies & procedures (staff, and the module switched on).</summary>
     public const string KnowledgePages = nameof(KnowledgePages);
+    // 1 Dec 2026: staff pages of functions the Super Admin must switch on first (System settings → Modules in use).
+    public const string MovementsPages = nameof(MovementsPages);
+    public const string TeamPages = nameof(TeamPages);
     /// <summary>Open the Reports (Phase 11). HODs see only their own departments (decided by ReportService).</summary>
     public const string Reports = nameof(Reports);
 
@@ -128,6 +131,10 @@ public static class Policies
             // 30 Nov 2026: the staff pages of Policies & procedures, only while the module is switched on.
             .AddPolicy(KnowledgePages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.KnowledgeModule)))
+            .AddPolicy(MovementsPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
+                .AddRequirements(new ModuleOnRequirement(SettingCatalogue.MovementsModule)))
+            .AddPolicy(TeamPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
+                .AddRequirements(new ModuleOnRequirement(SettingCatalogue.MyTeamModule)))
             .AddPolicy(Staff, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff));
     }
 

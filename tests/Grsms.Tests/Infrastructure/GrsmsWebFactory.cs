@@ -52,6 +52,10 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
         // 30 Nov 2026: both modules are off for GREL; on here so their own tests run (ModuleSwitchWebTests switches them off).
         builder.UseSetting("Modules:KnowledgeBase", "true");
         builder.UseSetting("Modules:ExecutiveDashboard", "true");
+        // 1 Dec 2026: new functions are off until the Super Admin switches them on; on here so their own tests run.
+        builder.UseSetting("Modules:Movements", "true");
+        builder.UseSetting("Modules:MyTeam", "true");
+        builder.UseSetting("Modules:UndoWithdrawal", "true");
 
         builder.ConfigureTestServices(services =>
         {

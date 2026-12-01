@@ -4,6 +4,27 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 1 December 2026: New functions wait for the Super Admin; HR Administrators' movements go straight to the MD
+
+**What changed**
+* **GREL's rule: every new function is off until the Super Admin switches it on** (*System settings → Modules in use*, Super Admin only). Off means no menu link, Home task, button or record section, and the pages refuse direct links. The data is kept. Three new switches, all off by default:
+  * **Movements.** Off means nobody can raise, open or approve a movement. Movements already approved still take effect on their date (the daily job keeps running).
+  * **My team.**
+  * **Applicants can undo a withdrawal.** Off means a withdrawal is final, and the withdraw confirmation says so.
+
+  Each service checks its own switch (`MovementService.IsOn`, `TeamService.IsOn`, `ApplicationService` undo), so the menu, the tasks and the pages all agree. The new policies `MovementsPages` and `TeamPages` guard the pages.
+* **A movement raised by an HR Administrator** now goes straight to the MD as well, like one raised by an HR Manager.
+* Docs: [23 System settings](23-system-settings.md#modules-in-use-super-admin), [43 Movements](43-movements.md).
+
+**After deploying:** the Super Admin must switch on **Movements**, **My team** and **Undo withdrawal** under *System settings → Modules in use* before anyone sees them.
+
+**Checked:** 376/376 tests:
+* `ModuleSwitchWebTests`: with the switches off, Movements and My team are refused and hidden; with them on, they come back.
+* A new movement test shows an HR Administrator's movement going straight to the MD, and nothing showing or being decidable while Movements is off.
+* The undo-withdrawal test now also covers the switch being off.
+
+---
+
 ## 30 November 2026: Movements raised by HR go straight to the MD
 
 **What changed:** a movement raised by an HR Manager skips the Head of Department and HR stages and goes straight to the Managing Director. The Head of the employee's department is emailed for information. Movements raised by the Head already went HR → MD; that is unchanged. Raised by anyone else (e.g. an HR Administrator), it still goes HOD → HR → MD. See [43 Movements](43-movements.md). Files: `MovementService.RaiseAsync`, `Movement.cs` (rules comment).

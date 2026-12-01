@@ -103,6 +103,12 @@ public static class SettingCatalogue
     public const string KnowledgeModule = "Modules:KnowledgeBase";
     public const string ExecutiveModule = "Modules:ExecutiveDashboard";
 
+    // 1 Dec 2026 (GREL's rule): every NEW function gets a switch here, off until the Super Admin switches it on; only then
+    // does it appear to the people who use it.
+    public const string MovementsModule = "Modules:Movements";
+    public const string MyTeamModule = "Modules:MyTeam";
+    public const string UndoWithdrawalModule = "Modules:UndoWithdrawal";
+
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
     public const string EmployeeApiUrl = "EmployeeApi:Url";
@@ -202,6 +208,11 @@ public static class SettingCatalogue
 
         new(KnowledgeModule, ModulesGroup, "Policies & procedures (knowledge base)", "Off = hidden from the menu, Home and Administration; the documents stay stored and come back when switched on.", SettingKind.Switch, "false"),
         new(ExecutiveModule, ModulesGroup, "Executive dashboard", "Off = hidden from the menu; the Reports stay. Its figures come back when switched on.", SettingKind.Switch, "false"),
+        new(MovementsModule, ModulesGroup, "Movements (promotions, transfers, acting, renewals, demotions)",
+            "Off = hidden from the menu, Home and employee records, and nobody can raise or approve one. Movements already approved still take effect on their date.", SettingKind.Switch, "false"),
+        new(MyTeamModule, ModulesGroup, "My team (manager dashboard)", "Off = the My team page and its menu link are hidden from Heads of Department and line managers.", SettingKind.Switch, "false"),
+        new(UndoWithdrawalModule, ModulesGroup, "Applicants can undo a withdrawal",
+            "On = an applicant who withdrew can take it back until the vacancy closes. Off = a withdrawal is final.", SettingKind.Switch, "false"),
 
         new(CelebrateBirthdays, CelebrationsGroup, "Celebrate birthdays", "Show today's and upcoming birthdays (day and month only, never the year or age).", SettingKind.Switch, "true"),
         new(CelebrateAnniversaries, CelebrationsGroup, "Celebrate work anniversaries", "Years of service from the date joined (1, 2, … with 5, 10, 15 … highlighted).", SettingKind.Switch, "true"),

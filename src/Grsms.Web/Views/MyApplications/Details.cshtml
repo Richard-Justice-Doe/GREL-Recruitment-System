@@ -193,7 +193,7 @@
                 <div class="card-body p-4">
                     <h2 class="h6 text-uppercase text-body-secondary mb-2">Changed your mind?</h2>
                     <form asp-action="Withdraw" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Withdraw this application? You can undo this until the vacancy closes (@Model.ClosingDate.ToString("dd MMM yyyy")).">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="@(Model.WithdrawalCanBeUndone ? $"Withdraw this application? You can undo this until the vacancy closes ({Model.ClosingDate:dd MMM yyyy})." : "Withdraw this application? You cannot apply for this vacancy again.")">
                             Withdraw my application
                         </button>
                     </form>

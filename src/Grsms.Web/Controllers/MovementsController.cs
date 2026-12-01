@@ -15,7 +15,7 @@ namespace Grsms.Web.Controllers;
 /// page (Head of Department, HR Manager, Managing Director) and the letter. Thin: every rule is in <see cref="MovementService"/>,
 /// so the pages are open to any member of staff and show only what each person may see.
 /// </summary>
-[Authorize(Policy = Policies.Staff)]
+[Authorize(Policy = Policies.MovementsPages)] // 1 Dec 2026: only once the Super Admin switches Movements on
 public class MovementsController(MovementService movements, GradeService grades, IDepartmentService departments, ISiteService sites, IUserDirectory users)
     : AppController
 {

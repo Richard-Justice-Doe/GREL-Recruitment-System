@@ -199,6 +199,29 @@ public class MovementServiceTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task An_HR_Administrator_raises_straight_to_the_MD_and_nothing_shows_while_the_Super_Admin_has_Movements_off()
+    {
+        await SetUpAsync();
+        var hra = await _db.CreateUserAsync("hra@grel.test", 1, Roles.HrAdministrator);
+        As(hra, Roles.HrAdministrator);
+        var id = await RaiseAsync(Promotion());
+        Assert.Equal(MovementStatus.MdApproval, (await MovementAsync(id)).Status); // 1 Dec 2026: HR raised it
+
+        // Switched off (System settings → Modules in use): no menu, no tasks, nothing to open, raise or decide.
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Settings.ISettingsStore>()
+                .SaveAsync(new Dictionary<string, string?> { [Grsms.Domain.Settings.SettingCatalogue.MovementsModule] = "false" });
+        AsMd();
+        Assert.False(await RunMoves(s => Task.FromResult(s.MayUse)));
+        Assert.Empty(await RunMoves(s => s.MyWorkAsync()));
+        Assert.Null(await RunMoves(s => s.GetAsync(id)));
+        Assert.False((await RunMoves(s => s.ApproveAsync(id, null))).Succeeded);
+        As(hra, Roles.HrAdministrator);
+        Assert.False(await RunMoves(s => s.CanRaiseForAsync(_kwameId)));
+        Assert.Equal(MovementStatus.MdApproval, (await MovementAsync(id)).Status);
+    }
+
+    [Fact]
     public async Task An_HR_Manager_cannot_approve_a_movement_they_raised_even_with_MD_rights()
     {
         await SetUpAsync();

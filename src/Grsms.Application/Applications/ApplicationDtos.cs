@@ -133,6 +133,9 @@ public record MyApplicationDetailsDto
 
     /// <summary>Withdrawn, and the vacancy is still open: the applicant may take the withdrawal back.</summary>
     public bool CanUndoWithdrawal { get; init; }
+
+    /// <summary>The Super Admin has switched "Undo withdrawal" on (for the wording of the withdraw confirmation).</summary>
+    public bool WithdrawalCanBeUndone { get; init; }
 }
 
 // ===================================================================== Staff view

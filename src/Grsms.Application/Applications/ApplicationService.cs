@@ -40,9 +40,13 @@ public class ApplicationService(
     AccessScope scope,
     WorkflowMailer mailer,
     IAppLinks links,
-    AtsService ats)
+    AtsService ats,
+    Settings.ISettingsStore settings)
 {
     private const string ConflictMessage = "Someone else updated this application at the same moment. Please reload the page and try again.";
+
+    /// <summary>1 Dec 2026: the Super Admin's switch for "Undo my withdrawal" (System settings → Modules in use). Off: a withdrawal is final.</summary>
+    private bool UndoWithdrawalOn => settings.GetBool(SettingCatalogue.UndoWithdrawalModule);
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
     private string MyId => me.UserId ?? throw new InvalidOperationException("No signed-in user.");
@@ -62,7 +66,7 @@ public class ApplicationService(
         if (v is null) return (false, error, null);
         var existing = (await applications.ListAsync(a => a.VacancyId == v.Id && a.ApplicantUserId == MyId, ct)).FirstOrDefault();
         if (existing is null) return (true, null, null);
-        return (false, existing.Status == ApplicationStatus.Withdrawn
+        return (false, existing.Status == ApplicationStatus.Withdrawn && UndoWithdrawalOn
             ? "You withdrew your application for this vacancy. Open it to undo the withdrawal."
             : "You have already applied for this vacancy.", existing.Id);
     }
@@ -234,7 +238,8 @@ public class ApplicationService(
                 _ => EnumText.Label(x.Action)
             }, x.ActionAt)).ToList(),
             CanWithdraw = ApplicationWorkflow.CanWithdraw(a.Status),
-            CanUndoWithdrawal = ApplicationWorkflow.CanUndoWithdrawal(a.Status, v, Today)
+            CanUndoWithdrawal = UndoWithdrawalOn && ApplicationWorkflow.CanUndoWithdrawal(a.Status, v, Today),
+            WithdrawalCanBeUndone = UndoWithdrawalOn
         };
     }
 
@@ -246,6 +251,7 @@ public class ApplicationService(
     {
         var a = await applications.GetWithHistoryAsync(id, ct);
         if (a is null || a.ApplicantUserId != MyId) return Result.Failure("Application not found.");
+        if (!UndoWithdrawalOn) return Result.Failure("A withdrawal cannot be undone.");
         var v = await vacancies.GetByIdAsync(a.VacancyId, ct);
         if (v is null || !ApplicationWorkflow.CanUndoWithdrawal(a.Status, v, Today))
             return Result.Failure(a.Status == ApplicationStatus.Withdrawn

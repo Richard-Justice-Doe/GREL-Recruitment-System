@@ -68,6 +68,18 @@ A preview on the page shows the result. The Super Admin edits; the Admin sees it
 
 Targets for each step, counted Monday to Friday, used by the **Workflow targets** report ([20 Reports](20-reports.md)). Defaults (decided 12 November 2026): HOD review of a request **2**, HR Manager review **2**, MD approval **3**, vacancy approval **2**, advert review **2** (each of HR review and IT approval), the candidate's answer to an offer **5**, verification of a new-hire document **3**. A change applies at once to the whole report, including past steps.
 
+### Modules in use (Super Admin)
+
+Every function GREL does not use, and **every new function**, has a switch here. **All are off until the Super Admin switches them on** (GREL's rule, 1 December 2026). While a switch is off, the function is hidden from the menu, Home and record pages, and its pages refuse direct links. Its data is kept, and everything comes back when it is switched on. A change applies straight away and is recorded in the audit trail.
+
+| Switch | Off means |
+|---|---|
+| Policies & procedures (knowledge base) | hidden everywhere; the documents stay stored |
+| Executive dashboard | hidden; the Reports stay |
+| Movements | no menu link, Home tasks or section on employee records, and nobody can raise or approve a movement. Movements already approved still take effect on their date. |
+| My team | the manager dashboard and its menu link are hidden |
+| Applicants can undo a withdrawal | a withdrawal is final; there is no *Undo my withdrawal* button |
+
 ---
 
 ## 2. Email templates

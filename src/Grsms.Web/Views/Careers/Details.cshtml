@@ -58,8 +58,18 @@
             }
             else if (apply.ExistingApplicationId is int existing)
             {
-                <div class="alert alert-success small mb-2"><i class="fa-solid fa-circle-check me-1"></i>You have applied for this vacancy.</div>
-                <a asp-controller="MyApplications" asp-action="Details" asp-route-id="@existing" class="btn btn-outline-primary w-100">Track my application</a>
+                @* 1 Dec 2026: a withdrawn application that can still be undone says so (the message comes from GetApplyStatusAsync). *@
+                var withdrawn = apply.Reason?.StartsWith("You withdrew") == true;
+                if (withdrawn)
+                {
+                    <div class="alert alert-warning small mb-2"><i class="fa-solid fa-rotate-left me-1"></i>@apply.Reason</div>
+                    <a asp-controller="MyApplications" asp-action="Details" asp-route-id="@existing" class="btn btn-primary w-100">Open my application to undo</a>
+                }
+                else
+                {
+                    <div class="alert alert-success small mb-2"><i class="fa-solid fa-circle-check me-1"></i>You have applied for this vacancy.</div>
+                    <a asp-controller="MyApplications" asp-action="Details" asp-route-id="@existing" class="btn btn-outline-primary w-100">Track my application</a>
+                }
             }
             else if (apply.CanApply)
             {

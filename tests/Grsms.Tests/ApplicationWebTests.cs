@@ -132,6 +132,22 @@ public class ApplicationWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsW
         Assert.Contains("Heavy Duty Mechanic", await candidate.GetStringAsync("/MyApplications"));
         Assert.Contains("You have applied for this vacancy", await candidate.GetStringAsync($"/Careers/Details/{advertNumber}"));
 
+        // ---- 1 Dec 2026: the candidate withdraws, then undoes it themselves while the vacancy is open
+        Assert.Equal(HttpStatusCode.Redirect,
+            (await candidate.PostFormAsync(trackerUrl, trackerUrl.Replace("/Details/", "/Withdraw/"), new())).StatusCode);
+        var withdrawnPage = await candidate.GetStringAsync(trackerUrl);
+        Assert.Contains("You can still undo this below.", withdrawnPage);
+        Assert.Contains("Undo my withdrawal", withdrawnPage);
+        var careersAfter = await candidate.GetStringAsync($"/Careers/Details/{advertNumber}");
+        Assert.Contains("You withdrew your application for this vacancy.", careersAfter);
+        Assert.Contains("Open my application to undo", careersAfter);
+        Assert.Equal(HttpStatusCode.Redirect,
+            (await candidate.PostFormAsync(trackerUrl, trackerUrl.Replace("/Details/", "/UndoWithdrawal/"), new())).StatusCode);
+        var restored = await candidate.GetStringAsync(trackerUrl);
+        Assert.DoesNotContain("Undo my withdrawal", restored);
+        Assert.Contains("We have received your application", restored);
+        Assert.Contains("You have applied for this vacancy", await candidate.GetStringAsync($"/Careers/Details/{advertNumber}"));
+
         // Candidates cannot open the staff screens.
         Assert.Contains("/Account/AccessDenied", (await candidate.GetAsync("/Applications")).Headers.Location!.ToString());
 

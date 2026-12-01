@@ -4,6 +4,19 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 1 December 2026: Leave management (Phase 30)
+
+**What changed:** leave requests (line manager → HR), balances per year (annual leave by grade, carry-forward), public holidays, "who's away", HR recording, recall and balance adjustments, reminders, and a balances CSV. See [45 Leave](45-leave.md). Behind the Super Admin switch **Leave**, off by default. Approval route, working week and annual leave by grade were chosen by the user on 1 Dec 2026.
+
+**After deploying:**
+1. The migration adds 6 tables and the 8 leave types.
+2. The HR Manager checks the days of each type, enters the annual leave days per grade and the public holidays (*Leave → Leave setup*).
+3. The Super Admin switches **Leave** on.
+
+**Checked:** 386/386 tests (4 new service tests, 1 web test, and the switch test extended). One bug was found and fixed by the web test: the *Waiting for me* list showed only the current year, so January leave applied for in December would have been missed.
+
+---
+
 ## 1 December 2026: Separations (Phase 33)
 
 **What changed:** resignation, retirement, end of contract, dismissal, redundancy and death; see [44 Separations](44-separations.md). Approved like movements (HOD → HR → MD, with the same skips), with an exit checklist and a letter. The day after the last working day the employee becomes **Separated** and their account is switched off. Employees can hand in their own resignation from *My profile*. Behind the Super Admin switch **Separations**, off by default. Also: the Movements raise page now describes the HR → MD route correctly.

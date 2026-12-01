@@ -91,6 +91,9 @@ public interface IAppLinks
     /// <summary>Phase 33 (docs/44): a separation (resignation, retirement, ...).</summary>
     string Separation(int id);
 
+    /// <summary>Phase 30 (docs/45): a leave request.</summary>
+    string Leave(int id);
+
     /// <summary>12 November 2026: the home page (for people with no page of their own to open).</summary>
     string Home();
 

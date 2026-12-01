@@ -75,6 +75,7 @@ public static class Policies
     public const string MovementsPages = nameof(MovementsPages);
     public const string TeamPages = nameof(TeamPages);
     public const string SeparationsPages = nameof(SeparationsPages);
+    public const string LeavePages = nameof(LeavePages);
     /// <summary>Open the Reports (Phase 11). HODs see only their own departments (decided by ReportService).</summary>
     public const string Reports = nameof(Reports);
 
@@ -134,6 +135,8 @@ public static class Policies
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.KnowledgeModule)))
             .AddPolicy(MovementsPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.MovementsModule)))
+            .AddPolicy(LeavePages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
+                .AddRequirements(new ModuleOnRequirement(SettingCatalogue.LeaveModule)))
             .AddPolicy(SeparationsPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)
                 .AddRequirements(new ModuleOnRequirement(SettingCatalogue.SeparationsModule)))
             .AddPolicy(TeamPages, p => p.RequireAuthenticatedUser().RequireAssertion(IsStaff)

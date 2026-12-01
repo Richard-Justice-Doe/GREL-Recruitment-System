@@ -19,6 +19,7 @@
 @inject MyNextStepService NextSteps
 @inject Grsms.Application.Employees.MovementService Movements
 @inject Grsms.Application.Employees.SeparationService Separations
+@inject Grsms.Application.Leave.LeaveService LeaveService
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
@@ -32,6 +33,8 @@
     var canEmployees = (await Auth.AuthorizeAsync(User, Policies.Employees)).Succeeded; // Phase 28
     var canMovements = Movements.MayUse; // Phase 31 (docs/43): promotions, transfers, acting, renewals, demotions
     var canSeparations = Separations.MayUse; // Phase 33 (docs/44): resignations, retirements, ...
+    var canMyLeave = await LeaveService.MeAsEmployeeAsync() is not null; // Phase 30 (docs/45): every employee
+    var canTeamLeave = await LeaveService.MayUseTeamPagesAsync(); // approvers and HR
     var canExecutive = (await Auth.AuthorizeAsync(User, Policies.ExecutiveDashboard)).Succeeded; // docs/36 AI-3
     var adminLinks = await Grsms.Web.Controllers.AdministrationController.VisibleAsync(Auth, User);
     var isStaff = (await Auth.AuthorizeAsync(User, Policies.Staff)).Succeeded;
@@ -47,7 +50,7 @@
     var candidateLinks = new[] { canApplications, isStaff, showHiring }.Count(x => x);
     var onboardingLinks = new[] { showOnboarding, canApplications }.Count(x => x);
     var hasTeam = counts.TeamSize > 0; // 30 Nov 2026 (docs/42): My team, for anyone who manages people
-    var employeeLinks = new[] { hasTeam, canEmployees, canMovements, canSeparations, canPersonnelFiles }.Count(x => x);
+    var employeeLinks = new[] { hasTeam, canEmployees, canMovements, canSeparations, canMyLeave, canTeamLeave, canPersonnelFiles }.Count(x => x);
     var otherLinks = adminLinks.Count > 0 ? 1 : 0; // Administration (with Reports since 11 Nov 2026)
     var flat = !isStaff || recruitmentLinks + candidateLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
 
@@ -254,6 +257,18 @@
             {
                 <a class="nav-link @Active("Separations")" asp-controller="Separations" asp-action="Index">
                     <i class="fa-solid fa-door-open"></i> Separations
+                </a>
+            }
+            if (canMyLeave)
+            {
+                <a class="nav-link @(controller == "Leave" && ViewContext.RouteData.Values["action"]?.ToString() is "Mine" or "Apply" ? "active" : "")" asp-controller="Leave" asp-action="Mine">
+                    <i class="fa-solid fa-umbrella-beach"></i> My leave
+                </a>
+            }
+            if (canTeamLeave)
+            {
+                <a class="nav-link @(controller is "Leave" or "LeaveSetup" && ViewContext.RouteData.Values["action"]?.ToString() is not ("Mine" or "Apply") ? "active" : "")" asp-controller="Leave" asp-action="Index">
+                    <i class="fa-regular fa-calendar-check"></i> Leave
                 </a>
             }
             if (canPersonnelFiles)

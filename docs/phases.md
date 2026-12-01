@@ -437,6 +437,22 @@ Not a numbered phase. Full details are in the [change log](changelog.md).
 
 **Not tested here:** the add/remove-row buttons and the running total in a real browser (the page and its posted rows were exercised by the web tests).
 
+## ✅ Phase 30: Leave management (1 December 2026)
+
+User guide [45 Leave](45-leave.md).
+
+**Delivered**
+* **My leave:** balances per type for the year, requests, apply (working-day count, cover person, document), cancel before the start.
+* **Approval:** line manager (the HOD when there is none) → HR. My tasks, emails, a reminder the day before, and approvers chased after 3 days.
+* **Leave setup:** 8 seeded types (balance, paid, carry-forward, document rule), annual leave days per grade, public holidays.
+* **HR:** record leave (approved at once), recall, balances with adjustments and CSV, "who's away" calendar with clash warnings.
+* **Payroll:** unpaid leave days per month are ready for payroll.
+* **Permissions** `leave.manage`, `leave.setup`; behind the Super Admin switch *Leave* (off by default).
+
+**Checked:** 386/386 tests.
+
+**Not done here:** half days, gender rules, pro-rating for joiners.
+
 ## ✅ Phase 33: Separations (1 December 2026)
 
 User guide [44 Separations](44-separations.md).

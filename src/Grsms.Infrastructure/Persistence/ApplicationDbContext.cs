@@ -91,6 +91,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Domain.Employees.Separation> Separations => Set<Domain.Employees.Separation>(); // Phase 33 (docs/44)
     public DbSet<Domain.Employees.SeparationActionLog> SeparationActions => Set<Domain.Employees.SeparationActionLog>();
     public DbSet<Domain.Employees.SeparationChecklistItem> SeparationChecklistItems => Set<Domain.Employees.SeparationChecklistItem>();
+    public DbSet<Domain.Leave.LeaveType> LeaveTypes => Set<Domain.Leave.LeaveType>(); // Phase 30 (docs/45)
+    public DbSet<Domain.Leave.LeaveGradeEntitlement> LeaveGradeEntitlements => Set<Domain.Leave.LeaveGradeEntitlement>();
+    public DbSet<Domain.Leave.PublicHoliday> PublicHolidays => Set<Domain.Leave.PublicHoliday>();
+    public DbSet<Domain.Leave.LeaveBalance> LeaveBalances => Set<Domain.Leave.LeaveBalance>();
+    public DbSet<Domain.Leave.LeaveRequest> LeaveRequests => Set<Domain.Leave.LeaveRequest>();
+    public DbSet<Domain.Leave.LeaveRequestAction> LeaveRequestActions => Set<Domain.Leave.LeaveRequestAction>();
 
     // docs/34: opt-in job alerts
     public DbSet<Domain.Applications.JobAlertSubscription> JobAlertSubscriptions => Set<Domain.Applications.JobAlertSubscription>();

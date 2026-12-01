@@ -1,0 +1,99 @@
+@* Phase 30 (docs/45): leave of the people I approve for (HR: everyone): waiting for me, pending, upcoming, all. *@
+@model IReadOnlyList<LeaveListItemDto>
+@inject LeaveSetupService Setup
+@{
+    ViewData["Title"] = "Leave";
+    var f = (LeaveFilter)ViewBag.Filter;
+    var manage = (bool)ViewBag.MayManage;
+    var tabs = new[] { ("waiting", "Waiting for me"), ("pending", "Pending"), ("upcoming", "Approved, coming up"), ("all", "All") };
+    string StatusCss(LeaveStatus s) => s switch
+    {
+        LeaveStatus.Approved => "badge-soft-success",
+        LeaveStatus.Rejected => "badge-soft-danger",
+        LeaveStatus.Cancelled or LeaveStatus.Recalled => "badge-soft-secondary",
+        _ => "badge-soft-warning"
+    };
+}
+<div class="page-header">
+    <div>
+        <h1>Leave</h1>
+        <p>Your team's leave requests@(manage ? " (HR: everyone's)" : ""). Your own leave is under <a asp-action="Mine">My leave</a>.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="Calendar" class="btn btn-outline-secondary"><i class="fa-regular fa-calendar me-1"></i>Who's away</a>
+        @if (manage)
+        {
+            <a asp-action="Balances" class="btn btn-outline-secondary">Balances</a>
+        }
+        @if (Setup.MaySetUp)
+        {
+            <a asp-controller="LeaveSetup" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-gear me-1"></i>Leave setup</a>
+        }
+    </div>
+</div>
+
+@if (manage && ViewBag.EmployeeList is SelectList employeeList)
+{
+    <form method="get" asp-action="Apply" class="card glass mb-3">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label small" for="record-employee">Record leave for an employee (e.g. sick leave reported by phone)</label>
+                <select id="record-employee" name="employeeId" asp-items="employeeList" class="form-select" required><option value="">Choose the employee…</option></select>
+            </div>
+            <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">Record leave</button></div>
+        </div>
+    </form>
+}
+
+<ul class="nav nav-pills mb-3 flex-wrap">
+    @foreach (var (key, label) in tabs)
+    {
+        <li class="nav-item"><a class="nav-link @(f.Tab == key ? "active" : "")" asp-action="Index" asp-route-tab="@key" asp-route-departmentId="@f.DepartmentId" asp-route-year="@f.Year">@label</a></li>
+    }
+</ul>
+
+<form method="get" class="card glass mb-3 filter-bar">
+    <input type="hidden" name="tab" value="@f.Tab" />
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select"><option value="">All departments</option></select>
+        </div>
+        <div class="col-sm-3 col-lg-2">
+            <label class="form-label small" for="f-year">Year</label>
+            <input id="f-year" name="year" type="number" min="2020" max="2100" class="form-control" value="@(f.Year ?? DateTime.UtcNow.Year)" />
+        </div>
+        <div class="col-sm-6 col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" asp-route-tab="@f.Tab" class="btn btn-outline-secondary">Clear</a>
+        </div>
+    </div>
+</form>
+
+<div class="card glass">
+    <div class="table-responsive">
+        <table class="table table-stack table-hover mb-0">
+            <thead><tr><th>Request</th><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-body-secondary py-4">@(f.Tab == "waiting" ? "Nothing is waiting for your approval." : "No leave here.")</td></tr>
+                }
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="text-nowrap"><a asp-action="Details" asp-route-id="@r.Id" class="fw-semibold text-decoration-none">@r.Number</a></td>
+                        <td>@r.EmployeeName<div class="small text-body-secondary">@r.EmployeeNumber · @r.DepartmentName</div></td>
+                        <td>@r.TypeName</td>
+                        <td class="small text-nowrap">@r.StartDate.ToString("dd MMM") to @r.EndDate.ToString("dd MMM yyyy")</td>
+                        <td>@r.Days.ToString("0.#")</td>
+                        <td>
+                            <span class="badge rounded-pill @StatusCss(r.Status)">@r.Status.DisplayName()</span>
+                            @if (r.WaitingForMe) { <div class="small text-primary fw-semibold">Your approval</div> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

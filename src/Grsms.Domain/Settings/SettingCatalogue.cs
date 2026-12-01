@@ -109,6 +109,7 @@ public static class SettingCatalogue
     public const string MyTeamModule = "Modules:MyTeam";
     public const string UndoWithdrawalModule = "Modules:UndoWithdrawal";
     public const string SeparationsModule = "Modules:Separations";
+    public const string LeaveModule = "Modules:Leave";
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -217,6 +218,8 @@ public static class SettingCatalogue
         new(SeparationsModule, ModulesGroup, "Separations (resignation, retirement, end of contract, dismissal, redundancy, death)",
             "Off = hidden from the menu, Home, Profile and employee records, and nobody can raise or approve one. Separations already approved still complete on their date.",
             SettingKind.Switch, "false"),
+        new(LeaveModule, ModulesGroup, "Leave (requests, approvals, balances, calendar, public holidays)",
+            "Off = My leave, Leave and Leave setup are hidden and nobody can apply or approve. The requests and balances are kept.", SettingKind.Switch, "false"),
 
         new(CelebrateBirthdays, CelebrationsGroup, "Celebrate birthdays", "Show today's and upcoming birthdays (day and month only, never the year or age).", SettingKind.Switch, "true"),
         new(CelebrateAnniversaries, CelebrationsGroup, "Celebrate work anniversaries", "Years of service from the date joined (1, 2, … with 5, 10, 15 … highlighted).", SettingKind.Switch, "true"),

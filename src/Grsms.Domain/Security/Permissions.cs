@@ -121,6 +121,13 @@ public static class Permissions
     /// <summary>Decide the Managing Director stage of a separation (the last approval).</summary>
     public const string ApproveSeparationsMd = "separations.approve.md";
 
+    // ---------------------------------------------------------------- Phase 30 (1 Dec 2026): leave
+    /// <summary>HR's side of leave: see every request and balance, decide the HR stage, record leave for staff, adjust balances, recall.</summary>
+    public const string ManageLeave = "leave.manage";
+
+    /// <summary>Keep the leave types, annual leave days per grade and the public holidays.</summary>
+    public const string SetUpLeave = "leave.setup";
+
     // ---------------------------------------------------------------- docs/36 AI-7
     /// <summary>Upload, edit and archive the policies and procedures in the knowledge base.</summary>
     public const string ManageKnowledge = "knowledge.manage";
@@ -213,6 +220,9 @@ public static class Permissions
             "Record that an employee is leaving GREL (a Head of Department only in their own departments). Every employee may hand in their own resignation without it."),
         new(ApproveSeparationsHr, "Separations", "Approve separations (HR Manager)", "Approve or reject a separation at the HR Manager stage, and tick the exit checklist."),
         new(ApproveSeparationsMd, "Separations", "Approve separations (Managing Director)", "Give the final approval of a separation, or reject it."),
+        new(ManageLeave, "Leave", "Manage leave (HR)",
+            "See every leave request and balance, approve or reject at the HR stage, record leave for staff, adjust balances and recall staff from leave. Applying for one's own leave needs no permission; line managers approve their team's by the reporting line."),
+        new(SetUpLeave, "Leave", "Set up leave", "Keep the leave types, annual leave days per grade and the public holidays."),
         new(ManageKnowledge, "Administration", "Maintain the knowledge base",
             "Upload, update and archive GREL's policies and procedures (handbook, conditions of service, SOPs), which staff can search and the AI answers from."),
         new(ViewExecutiveDashboard, "Reports", "Open the executive dashboard",
@@ -248,14 +258,15 @@ public static class Permissions
         [
             ManageUsers, ManageMasterData, ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts,
             ViewApplications, ViewReports, SeeAllDepartments, ViewEmployees, ManageEmployees, ManageGrades, ManageKnowledge, ViewMovements, RaiseMovements,
-            ViewSeparations, RaiseSeparations
+            ViewSeparations, RaiseSeparations, ManageLeave
         ],
         [Roles.HrManager] =
         [
             ViewAuditTrail, ViewRecruitmentRequests, ViewVacancies, ViewAdverts, ViewApplications, ViewReports,
             ViewSurveyResults, SeeAllDepartments, ViewPersonnelFiles, ViewOnboarding, CompleteOnboarding, ViewProbation, DecideProbation,
             ReviewAdvertsHr, ReturnAdverts, ViewEmployees, ManageEmployees, ManageGrades, ViewExecutiveDashboard, ManageKnowledge,
-            ViewMovements, RaiseMovements, ApproveMovementsHr, ViewSeparations, RaiseSeparations, ApproveSeparationsHr
+            ViewMovements, RaiseMovements, ApproveMovementsHr, ViewSeparations, RaiseSeparations, ApproveSeparationsHr,
+            ManageLeave, SetUpLeave
         ],
         // 11 Nov 2026 (docs/29 change 2); since 17 Nov 2026 adverts need no IT approval: records postings and takes adverts offline.
         [Roles.ItManager] = [ViewAdverts, SeeAllDepartments, ReviewAdvertsIt, PublishAdverts, ReturnAdverts, UnpublishAdverts],

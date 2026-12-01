@@ -100,6 +100,17 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
 
             try
             {
+                // Phase 30 (docs/45): leave starting tomorrow; approvers chased after 3 days.
+                using var scope = scopes.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<Application.Leave.LeaveService>().RunDailyAsync(today, stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Leave reminders failed; will retry in {Interval}", interval);
+            }
+
+            try
+            {
                 // 17 Nov 2026: the morning birthday and work-anniversary announcements (once a day, from HR's chosen hour).
                 using var scope = scopes.CreateScope();
                 var told = await scope.ServiceProvider.GetRequiredService<Application.Celebrations.CelebrationService>().RunMorningAsync(today, stoppingToken);

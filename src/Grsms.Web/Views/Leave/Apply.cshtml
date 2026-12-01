@@ -1,0 +1,73 @@
+@* Phase 30 (docs/45): apply for leave (or, for HR, record leave for an employee). The working-day count is shown as the dates
+   change (js/leave.js); LeaveService checks everything again. *@
+@model LeaveForm
+@{
+    var forOther = (bool)ViewBag.ForOther;
+    var name = (string)ViewBag.EmployeeName;
+    var options = (IReadOnlyList<LeaveTypeOption>)ViewBag.Types;
+    ViewData["Title"] = forOther ? $"Record leave: {name}" : "Apply for leave";
+}
+<div class="page-header">
+    <div>
+        <h1>@(forOther ? "Record leave" : "Apply for leave")</h1>
+        <p>@name</p>
+    </div>
+    <a asp-action="@(forOther ? "Index" : "Mine")" class="btn btn-outline-secondary">Cancel</a>
+</div>
+
+<div class="card glass">
+    <div class="card-body p-4">
+        <form asp-action="Apply" method="post" enctype="multipart/form-data" novalidate>
+            <input type="hidden" asp-for="EmployeeId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="LeaveTypeId" class="form-label"></label>
+                    <select asp-for="LeaveTypeId" class="form-select" required>
+                        <option value="">Choose…</option>
+                        @foreach (var o in options)
+                        {
+                            var note = (o.Available is { } left ? $" ({left:0.#} day(s) left)" : "") + (o.Paid ? "" : " · unpaid");
+                            <option value="@o.Id" selected="@(Model.LeaveTypeId == o.Id)" data-doc-after="@o.DocumentAfterDays">@o.Name@note</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="StartDate" class="form-label">First day</label>
+                    <input id="StartDate" name="StartDate" type="date" class="form-control" value="@Model.StartDate?.ToString("yyyy-MM-dd")" required data-leave-start />
+                </div>
+                <div class="col-md-3">
+                    <label for="EndDate" class="form-label">Last day</label>
+                    <input id="EndDate" name="EndDate" type="date" class="form-control" value="@Model.EndDate?.ToString("yyyy-MM-dd")" required data-leave-end />
+                </div>
+                <div class="col-12">
+                    <div class="small fw-semibold" data-leave-days data-url="@Url.Action("CountDays")" aria-live="polite"></div>
+                </div>
+                @if (!forOther)
+                {
+                    <div class="col-md-6">
+                        <label asp-for="ReliefUserId" class="form-label">Who covers your work <span class="text-body-secondary">(optional)</span></label>
+                        <select asp-for="ReliefUserId" asp-items="ViewBag.StaffList" class="form-select"><option value="">Nobody named</option></select>
+                    </div>
+                }
+                <div class="col-md-6">
+                    <label for="document" class="form-label">Supporting document <span class="text-body-secondary">(when needed, e.g. a medical certificate)</span></label>
+                    <input id="document" name="document" type="file" class="form-control" accept="@string.Join(",", LeaveService.DocumentTypes)" />
+                    @{ var needDoc = options.Where(o => o.DocumentAfterDays is not null).Select(o => o.DocumentAfterDays == 0 ? o.Name : $"{o.Name} of more than {o.DocumentAfterDays} day(s)").ToList(); }
+                    <div class="form-text">PDF or photo.@(needDoc.Count > 0 ? $" Needed for: {string.Join(", ", needDoc).ToLowerInvariant()}." : "")</div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Reason" class="form-label">Reason / note <span class="text-body-secondary">(optional)</span></label>
+                    <textarea asp-for="Reason" class="form-control" rows="2" maxlength="1000"></textarea>
+                </div>
+            </div>
+            <p class="small text-body-secondary mt-3 mb-2">
+                @(forOther ? "Recorded by HR, the leave is approved at once and the line manager is told."
+                           : "Your line manager approves first (your Head of Department when you have none), then HR. You can cancel until the leave starts.")
+            </p>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane me-1"></i>@(forOther ? "Record the leave" : "Send for approval")</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <script src="~/js/leave.js" asp-append-version="true"></script> }

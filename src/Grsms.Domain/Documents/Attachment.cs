@@ -67,7 +67,10 @@ public enum AttachmentCategory
     [Display(Name = "Knowledge-base document")] KnowledgeDocument,
 
     // 17 Nov 2026: an employee's profile photo
-    [Display(Name = "Employee photo")] EmployeePhoto
+    [Display(Name = "Employee photo")] EmployeePhoto,
+
+    // Phase 30 (docs/45): a document supporting a leave request (e.g. a medical certificate)
+    [Display(Name = "Leave document")] LeaveDocument
 }
 
 /// <summary>The values used in <see cref="Attachment.OwnerType"/>.</summary>
@@ -92,6 +95,9 @@ public static class AttachmentOwners
 
     /// <summary>docs/36 AI-7: the file of a knowledge-base document (OwnerId = KnowledgeDocuments.Id; older versions stay as history).</summary>
     public const string KnowledgeDocument = "KnowledgeDocument";
+
+    /// <summary>Phase 30 (docs/45): the document supporting a leave request (OwnerId = LeaveRequests.Id).</summary>
+    public const string LeaveRequest = "LeaveRequest";
 
     /// <summary>17 Nov 2026: an employee's profile photo (OwnerId = Employees.Id; earlier photos stay as history).</summary>
     public const string EmployeePhoto = "EmployeePhoto";

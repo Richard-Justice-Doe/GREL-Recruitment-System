@@ -59,6 +59,7 @@
         DashboardTaskTarget.Advert => Url.Action("Details", "Adverts", new { id = t.Id }),
         DashboardTaskTarget.Movement => Url.Action("Details", "Movements", new { id = t.Id }),
         DashboardTaskTarget.Separation => Url.Action("Details", "Separations", new { id = t.Id }),
+        DashboardTaskTarget.Leave => Url.Action("Details", "Leave", new { id = t.Id }),
         _ => Url.Action("Create", "Vacancies", new { requestId = t.Id })
     };
 
@@ -84,6 +85,7 @@
         DashboardTaskTarget.Advert => ("tone-hire", "Job advert", "Open advert"),
         DashboardTaskTarget.Movement => ("tone-probation", "Movement", "Approve or reject"),
         DashboardTaskTarget.Separation => ("tone-probation", "Separation", "Approve or reject"),
+        DashboardTaskTarget.Leave => ("tone-probation", "Leave", "Approve or reject"),
         _ => ("tone-onboard", "Onboarding", "Open checklist")
     };
 }

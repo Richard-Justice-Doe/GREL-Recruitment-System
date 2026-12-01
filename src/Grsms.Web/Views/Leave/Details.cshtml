@@ -1,0 +1,143 @@
+@* Phase 30 (docs/45): one leave request: dates and days, balance after, who else is away, the decision form, cancel, recall
+   (HR) and the history. What each person may do comes from LeaveService. *@
+@model LeaveDetailsDto
+@{
+    ViewData["Title"] = $"{Model.TypeName}: {Model.EmployeeName}";
+    string StatusCss(LeaveStatus s) => s switch
+    {
+        LeaveStatus.Approved => "badge-soft-success",
+        LeaveStatus.Rejected => "badge-soft-danger",
+        LeaveStatus.Cancelled or LeaveStatus.Recalled => "badge-soft-secondary",
+        _ => "badge-soft-warning"
+    };
+}
+<div class="page-header">
+    <div>
+        <h1>@Model.TypeName: @Model.EmployeeName <span class="badge rounded-pill @StatusCss(Model.Status)">@Model.Status.DisplayName()</span></h1>
+        <p>@Model.Number · @Model.EmployeeNumber · @Model.DepartmentName</p>
+    </div>
+    <a asp-action="@(Model.IsOwn ? "Mine" : "Index")" class="btn btn-outline-secondary btn-back"><i class="fa-solid fa-arrow-left me-1"></i>@(Model.IsOwn ? "My leave" : "Leave")</a>
+</div>
+
+@if (!Model.IsOwn)
+{
+    (bool Mine, string Title, string? Detail, string? Anchor) nextStep =
+        Model.CanDecide ? (true, "approve or reject", (string?)(Model.Status == LeaveStatus.ManagerApproval ? "You decide as line manager." : "You decide for HR."), (string?)"your-decision")
+        : Model.Status == LeaveStatus.ManagerApproval ? (false, $"Waiting for the line manager{(Model.ManagerName is null ? "" : $" ({Model.ManagerName})")}", null, null)
+        : Model.Status == LeaveStatus.HrApproval ? (false, "Waiting for HR", null, null)
+        : (false, Model.Status.DisplayName(), null, null);
+    <partial name="_NextStepBanner" model="nextStep" />
+}
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <dl class="details-grid small mb-0">
+                    <dt>Type</dt><dd class="fw-semibold">@Model.TypeName@(Model.Paid ? "" : " (unpaid)")</dd>
+                    <dt>Dates</dt><dd class="fw-semibold">@Model.StartDate.ToString("ddd d MMM yyyy") to @Model.EndDate.ToString("ddd d MMM yyyy")</dd>
+                    <dt>Working days</dt><dd>@Model.Days.ToString("0.#")@(Model.DaysBeforeRecall is { } before ? $" (recalled; {before:0.#} approved)" : "")</dd>
+                    @if (Model.Status is LeaveStatus.Approved or LeaveStatus.ManagerApproval or LeaveStatus.HrApproval)
+                    {
+                        <dt>Back at work</dt><dd>@Model.BackOn.ToString("dddd d MMM yyyy")</dd>
+                    }
+                    @if (Model.AvailableAfter is { } left)
+                    {
+                        <dt>Left for the year</dt><dd>@left.ToString("0.#") day(s) (this request counted)</dd>
+                    }
+                    @if (Model.ReliefName is not null) { <dt>Covering</dt><dd>@Model.ReliefName</dd> }
+                    @if (Model.Reason is not null) { <dt>Reason</dt><dd>@Model.Reason</dd> }
+                    @if (Model.HasDocument)
+                    {
+                        <dt>Document</dt><dd><a asp-action="Document" asp-route-id="@Model.Id" asp-route-view="inline" target="_blank" rel="noopener">Open the document</a></dd>
+                    }
+                </dl>
+            </div>
+        </div>
+
+        @if (Model.Clashes.Count > 0)
+        {
+            <div class="alert alert-warning small">
+                <strong>Also away at the same time:</strong>
+                <ul class="mb-0">
+                    @foreach (var c in Model.Clashes)
+                    {
+                        <li>@c.Name@(c.IsRelief ? " (named to cover)" : ""): @c.StartDate.ToString("d MMM") to @c.EndDate.ToString("d MMM")@(c.Status == LeaveStatus.Approved ? "" : " (waiting for approval)")</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="card glass mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">History</h2>
+                <ul class="timeline">
+                    @foreach (var h in Model.History)
+                    {
+                        <li>
+                            <span class="tl-dot @(h.Action is LeaveAction.Rejected ? "danger" : h.Action is LeaveAction.Cancelled or LeaveAction.Recalled ? "warning" : "")"></span>
+                            <div><strong>@h.Action.DisplayName()</strong> by @h.ActorName</div>
+                            <div class="small text-body-secondary">@h.At.ToString("dd MMM yyyy HH:mm")</div>
+                            @if (h.Comments is not null) { <div class="tl-comment small">@h.Comments</div> }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        @if (Model.CanDecide)
+        {
+            <div class="card glass mb-3 border border-primary">
+                <div class="card-body p-4">
+                    <h2 id="your-decision" class="h6 text-uppercase text-body-secondary mb-3">Your decision</h2>
+                    <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="mb-3">
+                        <label class="form-label small" for="comments">Comments <span class="text-body-secondary">(optional)</span></label>
+                        <textarea id="comments" name="comments" class="form-control form-control-sm mb-2" rows="2" maxlength="2000"></textarea>
+                        <button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-check me-1"></i>Approve</button>
+                    </form>
+                    <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="reason">Reason for not approving</label>
+                        <textarea id="reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Do not approve this leave?">Do not approve</button>
+                    </form>
+                </div>
+            </div>
+        }
+        else if (Model.DecideBlockedReason is not null)
+        {
+            <div class="alert alert-info small">@Model.DecideBlockedReason</div>
+        }
+
+        @if (Model.CanRecall)
+        {
+            <details class="card glass mb-3">
+                <summary class="card-body p-3 small">Recall from leave</summary>
+                <div class="card-body pt-0 px-3 pb-3">
+                    <form asp-action="Recall" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="backOn">Back at work on</label>
+                        <input id="backOn" name="backOn" type="date" class="form-control form-control-sm mb-2" min="@Model.StartDate.AddDays(1).ToString("yyyy-MM-dd")" max="@Model.EndDate.ToString("yyyy-MM-dd")" required />
+                        <label class="form-label small" for="recall-reason">Why</label>
+                        <textarea id="recall-reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="1000" required></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-warning" data-confirm="Recall the employee from leave?">Recall</button>
+                    </form>
+                </div>
+            </details>
+        }
+
+        @if (Model.CanCancel)
+        {
+            <details class="card glass mb-3">
+                <summary class="card-body p-3 small">Cancel this leave</summary>
+                <div class="card-body pt-0 px-3 pb-3">
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label small" for="cancel-reason">Why <span class="text-body-secondary">(optional)</span></label>
+                        <textarea id="cancel-reason" name="reason" class="form-control form-control-sm mb-2" rows="2" maxlength="1000"></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Cancel this leave? The days go back to the balance.">Cancel the leave</button>
+                    </form>
+                </div>
+            </details>
+        }
+    </div>
+</div>

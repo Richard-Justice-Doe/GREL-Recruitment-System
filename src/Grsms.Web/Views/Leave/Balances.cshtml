@@ -1,0 +1,76 @@
+@* Phase 30 (docs/45): HR: everyone's balance of one leave type for a year, adjusting one (with a reason), and the CSV. *@
+@model IReadOnlyList<LeaveBalanceRowDto>
+@{
+    ViewData["Title"] = "Leave balances";
+    int typeId = ViewBag.TypeId;
+    int year = ViewBag.Year;
+    int? dept = ViewBag.DepartmentId;
+}
+<div class="page-header">
+    <div>
+        <h1>Leave balances</h1>
+        <p>Working days for @year. Adjust a balance for opening balances of staff hired before GRSMS, or corrections; a reason is required.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Balances" asp-route-typeId="@typeId" asp-route-year="@year" asp-route-departmentId="@dept" asp-route-format="csv" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-file-csv me-1"></i>Download CSV
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Leave requests</a>
+    </div>
+</div>
+
+<form method="get" class="card glass mb-3 filter-bar">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label small" for="f-type">Leave type</label>
+            <select id="f-type" name="typeId" asp-items="ViewBag.TypeList" class="form-select"></select>
+        </div>
+        <div class="col-sm-3 col-lg-2">
+            <label class="form-label small" for="f-year">Year</label>
+            <input id="f-year" name="year" type="number" min="2020" max="2100" class="form-control" value="@year" />
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select"><option value="">All departments</option></select>
+        </div>
+        <div class="col-sm-6 col-lg-3"><button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button></div>
+    </div>
+</form>
+
+<div class="card glass">
+    <div class="table-responsive">
+        <table class="table table-stack table-hover mb-0">
+            <thead><tr><th>Employee</th><th>Grade</th><th>Entitled</th><th>Carried</th><th>Adjusted</th><th>Taken</th><th>Waiting</th><th>Left</th><th>Adjust</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="9" class="text-center text-body-secondary py-4">No employees here.</td></tr>
+                }
+                @foreach (var r in Model)
+                {
+                    var b = r.Balance;
+                    <tr>
+                        <td>@r.EmployeeName<div class="small text-body-secondary">@r.EmployeeNumber · @r.DepartmentName</div></td>
+                        <td>@(r.GradeName ?? "—")</td>
+                        <td>@b.Entitled.ToString("0.#")</td>
+                        <td>@b.CarriedForward.ToString("0.#")</td>
+                        <td title="@b.AdjustmentNote">@b.Adjusted.ToString("0.#")</td>
+                        <td>@b.Taken.ToString("0.#")</td>
+                        <td>@b.Booked.ToString("0.#")</td>
+                        <td class="fw-semibold">@b.Available.ToString("0.#")</td>
+                        <td>
+                            <form asp-action="Adjust" method="post" class="d-flex gap-1">
+                                <input type="hidden" name="employeeId" value="@r.EmployeeId" />
+                                <input type="hidden" name="typeId" value="@typeId" />
+                                <input type="hidden" name="year" value="@year" />
+                                <input name="days" type="number" step="0.5" class="form-control form-control-sm" style="width:5rem" placeholder="+/-" aria-label="Days to add for @r.EmployeeName" required />
+                                <input name="note" class="form-control form-control-sm" placeholder="Reason" maxlength="300" aria-label="Reason for @r.EmployeeName" required />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

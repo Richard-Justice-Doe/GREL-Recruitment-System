@@ -104,6 +104,8 @@ public static class DependencyInjection
         services.AddScoped<Employees.ContractAlertService>(); // docs/34: contract expiry alerts (daily job)
         services.AddScoped<Employees.MovementService>(); // Phase 31 (docs/43): promotions, transfers, acting, renewals, demotions
         services.AddScoped<Employees.SeparationService>(); // Phase 33 (docs/44): resignations, retirements, ends of contract, dismissals, redundancies, deaths
+        services.AddScoped<Leave.LeaveService>(); // Phase 30 (docs/45): leave requests, approvals, balances, calendar
+        services.AddScoped<Leave.LeaveSetupService>();
 
         // Phase 10: reminders and surveys (notifications themselves are stored by Infrastructure)
         services.AddScoped<Notifications.ReminderService>();

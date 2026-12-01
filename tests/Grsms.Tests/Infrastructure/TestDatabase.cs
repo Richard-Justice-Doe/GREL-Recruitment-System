@@ -81,7 +81,7 @@ public sealed class TestDatabase : IDisposable
                 ["Email:FromName"] = "GREL Recruitment (tests)", // Phase 16: a server-configuration value, to test the fallback
                 ["Interviews:EnforceQuorum"] = "false", // docs/35: tests that check quorum switch it on themselves
                 // 1 Dec 2026: new functions are off until the Super Admin switches them on; on here so their own tests run.
-                ["Modules:Movements"] = "true", ["Modules:MyTeam"] = "true", ["Modules:UndoWithdrawal"] = "true", ["Modules:Separations"] = "true",
+                ["Modules:Movements"] = "true", ["Modules:MyTeam"] = "true", ["Modules:UndoWithdrawal"] = "true", ["Modules:Separations"] = "true", ["Modules:Leave"] = "true",
                 ["Backups:Folder"] = Path.Combine(TempFolder, "backups")
             })
             .Build();
@@ -181,6 +181,7 @@ public class TestAppLinks : IAppLinks
     public string Employee(int id) => $"https://grsms.test/Employees/Details/{id}";
     public string Movement(int id) => $"https://grsms.test/Movements/Details/{id}";
     public string Separation(int id) => $"https://grsms.test/Separations/Details/{id}";
+    public string Leave(int id) => $"https://grsms.test/Leave/Details/{id}";
     public string Home() => "https://grsms.test/";
     public string Survey(int invitationId) => $"https://grsms.test/Surveys/Take/{invitationId}";
     public string CareersJob(string advertNumber) => $"https://grsms.test/Careers/Details/{advertNumber}";

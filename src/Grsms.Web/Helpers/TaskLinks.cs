@@ -22,6 +22,7 @@ public static class TaskLinks
         DashboardTaskTarget.Advert => url.Action("Details", "Adverts", new { id = t.Id }),
         DashboardTaskTarget.Movement => url.Action("Details", "Movements", new { id = t.Id }),
         DashboardTaskTarget.Separation => url.Action("Details", "Separations", new { id = t.Id }),
+        DashboardTaskTarget.Leave => url.Action("Details", "Leave", new { id = t.Id }),
         _ => url.Action("Create", "Vacancies", new { requestId = t.Id })
     };
 
@@ -46,6 +47,7 @@ public static class TaskLinks
         DashboardTaskTarget.Advert => ("tone-hire", "Job advert", "Open advert"),
         DashboardTaskTarget.Movement => ("tone-probation", "Movement", "Approve or reject"),
         DashboardTaskTarget.Separation => ("tone-probation", "Separation", "Approve or reject"),
+        DashboardTaskTarget.Leave => ("tone-probation", "Leave", "Approve or reject"),
         _ => ("tone-onboard", "Onboarding", "Open checklist")
     };
 }

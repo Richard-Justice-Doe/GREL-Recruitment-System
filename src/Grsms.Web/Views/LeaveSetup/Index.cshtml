@@ -1,0 +1,113 @@
+@* Phase 30 (docs/45): Leave setup (HR Manager): leave types, annual leave days per grade, public holidays. *@
+@model LeaveSetupDto
+@{
+    ViewData["Title"] = "Leave setup";
+}
+<div class="page-header">
+    <div>
+        <h1>Leave setup</h1>
+        <p>Check the days against GREL's leave policy before staff start applying. Changes apply to balances opened from now on; adjust existing balances on the Balances page.</p>
+    </div>
+    <a asp-controller="Leave" asp-action="Index" class="btn btn-outline-secondary">Leave requests</a>
+</div>
+
+<div class="card glass mb-3">
+    <div class="card-body p-4">
+        <h2 class="h6 text-uppercase text-body-secondary mb-3">Leave types</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+                <thead><tr><th>Code</th><th>Name</th><th>Days / year</th><th>Balance</th><th>By grade</th><th>Paid</th><th>Carry max</th><th>Document after (days)</th><th>In use</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Types.Append(new LeaveTypeForm { Paid = true, IsActive = true }))
+                    {
+                        var formId = $"type-{t.Id?.ToString() ?? "new"}";
+                        <tr>
+                            <td><input form="@formId" name="Code" value="@t.Code" class="form-control form-control-sm" maxlength="20" style="width:7rem" placeholder="@(t.Id is null ? "NEW" : "")" aria-label="Code" /></td>
+                            <td><input form="@formId" name="Name" value="@t.Name" class="form-control form-control-sm" maxlength="100" placeholder="@(t.Id is null ? "Add a leave type" : "")" aria-label="Name" /></td>
+                            <td><input form="@formId" name="DaysPerYear" type="number" step="0.5" min="0" max="366" value="@t.DaysPerYear.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" style="width:5rem" aria-label="Days per year" /></td>
+                            <td><input form="@formId" name="HasBalance" type="checkbox" value="true" class="form-check-input" checked="@t.HasBalance" aria-label="Limited by a balance" /></td>
+                            <td><input form="@formId" name="DaysByGrade" type="checkbox" value="true" class="form-check-input" checked="@t.DaysByGrade" aria-label="Days by grade" /></td>
+                            <td><input form="@formId" name="Paid" type="checkbox" value="true" class="form-check-input" checked="@t.Paid" aria-label="Paid" /></td>
+                            <td><input form="@formId" name="MaxCarryForwardDays" type="number" step="0.5" min="0" max="366" value="@t.MaxCarryForwardDays.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" style="width:5rem" aria-label="Carry forward at most" /></td>
+                            <td><input form="@formId" name="DocumentAfterDays" type="number" min="0" max="366" value="@t.DocumentAfterDays" class="form-control form-control-sm" style="width:5rem" placeholder="never" aria-label="Document needed after" /></td>
+                            <td><input form="@formId" name="IsActive" type="checkbox" value="true" class="form-check-input" checked="@t.IsActive" aria-label="In use" /></td>
+                            <td>
+                                <form id="@formId" asp-action="SaveType" method="post">
+                                    @if (t.Id is { } id) { <input type="hidden" name="Id" value="@id" /> }
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">@(t.Id is null ? "Add" : "Save")</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-body-secondary mt-2 mb-0">
+            <strong>Balance</strong>: limited to the days per year (plus carry forward). Without it (sick, study, unpaid), each request is judged by the approvers.
+            <strong>By grade</strong>: the days come from the table below (annual leave). <strong>Document after</strong>: 0 = always, empty = never.
+            Maternity and paternity leave are not limited by gender: HR checks when approving.
+        </p>
+    </div>
+</div>
+
+@if (Model.GradeTypeId is { } gradeTypeId)
+{
+    <div class="card glass mb-3">
+        <div class="card-body p-4">
+            <h2 class="h6 text-uppercase text-body-secondary mb-3">@Model.GradeTypeName: days per grade</h2>
+            @if (Model.GradeDays.Count == 0)
+            {
+                <p class="small text-body-secondary mb-0">No grades yet: add them on the Grades page (Administration).</p>
+            }
+            else
+            {
+                <form asp-action="SaveGradeDays" method="post">
+                    <input type="hidden" name="typeId" value="@gradeTypeId" />
+                    <div class="row g-2">
+                        @foreach (var (gradeId, grade, days) in Model.GradeDays)
+                        {
+                            <div class="col-sm-6 col-lg-4 d-flex align-items-center gap-2">
+                                <label class="small flex-grow-1" for="grade-@gradeId">@grade</label>
+                                <input id="grade-@gradeId" name="grade-@gradeId" type="number" step="0.5" min="0" max="366" class="form-control form-control-sm" style="width:6rem"
+                                       value="@days?.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" placeholder="default" />
+                            </div>
+                        }
+                    </div>
+                    <p class="small text-body-secondary mt-2">Empty = the type's own days per year. Staff without a grade also get the type's own days.</p>
+                    <button type="submit" class="btn btn-sm btn-primary">Save days per grade</button>
+                </form>
+            }
+        </div>
+    </div>
+}
+
+<div class="card glass">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h6 text-uppercase text-body-secondary mb-0">Public holidays @Model.Year</h2>
+            <div class="d-flex gap-1">
+                <a asp-action="Index" asp-route-year="@(Model.Year - 1)" class="btn btn-sm btn-outline-secondary">@(Model.Year - 1)</a>
+                <a asp-action="Index" asp-route-year="@(Model.Year + 1)" class="btn btn-sm btn-outline-secondary">@(Model.Year + 1)</a>
+            </div>
+        </div>
+        <ul class="list-unstyled small mb-3">
+            @if (Model.Holidays.Count == 0) { <li class="text-body-secondary">None entered for @Model.Year yet.</li> }
+            @foreach (var (id, date, name) in Model.Holidays)
+            {
+                <li class="d-flex align-items-center gap-2 mb-1">
+                    <span class="text-nowrap" style="width:9rem">@date.ToString("ddd d MMM yyyy")</span>
+                    <span class="flex-grow-1">@name</span>
+                    <form asp-action="RemoveHoliday" method="post">
+                        <input type="hidden" name="id" value="@id" /><input type="hidden" name="year" value="@Model.Year" />
+                        <button type="submit" class="btn btn-sm btn-link text-danger p-0" data-confirm="Remove @name?">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+        <form asp-action="AddHoliday" method="post" class="row g-2 align-items-end">
+            <div class="col-sm-4"><label class="form-label small" for="h-date">Date</label><input id="h-date" name="date" type="date" class="form-control form-control-sm" required /></div>
+            <div class="col-sm-5"><label class="form-label small" for="h-name">Name</label><input id="h-name" name="name" class="form-control form-control-sm" maxlength="100" placeholder="e.g. Independence Day" required /></div>
+            <div class="col-sm-3"><button type="submit" class="btn btn-sm btn-outline-primary">Add holiday</button></div>
+        </form>
+    </div>
+</div>

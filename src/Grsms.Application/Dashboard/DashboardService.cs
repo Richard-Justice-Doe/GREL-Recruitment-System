@@ -34,6 +34,7 @@ public class DashboardService(
     Adverts.AdvertService advertService,
     Employees.MovementService movementService,
     Employees.SeparationService separationService,
+    Leave.LeaveService leaveService,
     AccessScope scope,
     IRepository<Domain.Hiring.Offer> offers)
 {
@@ -271,6 +272,12 @@ public class DashboardService(
         taskTotal += separationWork.Count;
         tasks.AddRange(separationWork.Take(taskLimit).Select(w => new DashboardTaskDto(DashboardTaskTarget.Separation, w.Id, w.EmployeeName, w.Number,
             $"{EnumText.Label(w.Type)} to approve", "Employees", w.Status, w.Since)));
+
+        // Phase 30 (docs/45): leave requests waiting for my approval.
+        var leaveWork = await leaveService.MyWorkAsync(ct);
+        taskTotal += leaveWork.Count;
+        tasks.AddRange(leaveWork.Take(taskLimit).Select(w => new DashboardTaskDto(DashboardTaskTarget.Leave, w.Id, w.EmployeeName, w.Number,
+            $"{w.TypeName} from {w.StartDate:d MMM} ({w.Days:0.#} days) to approve", "Employees", w.Status, w.Since)));
 
 
         // ------------------------------------------------------------ Job adverts (11 Nov 2026, docs/29 change 2): HR review, IT approval, corrections

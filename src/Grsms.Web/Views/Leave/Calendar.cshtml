@@ -1,0 +1,77 @@
+@* Phase 30 (docs/45): "Who's away": one row per person with leave in the month (approved, recalled or waiting), one cell per day. *@
+@model LeaveCalendarDto
+@{
+    var first = new DateOnly(Model.Year, Model.Month, 1);
+    ViewData["Title"] = $"Who's away: {first:MMMM yyyy}";
+    var prev = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+    int? dept = ViewBag.DepartmentId;
+}
+<div class="page-header">
+    <div>
+        <h1>Who's away</h1>
+        <p>@first.ToString("MMMM yyyy"). Green: approved · amber: waiting for approval · grey: weekend or public holiday.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Calendar" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-departmentId="@dept" class="btn btn-outline-secondary" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></a>
+        <a asp-action="Calendar" asp-route-departmentId="@dept" class="btn btn-outline-secondary">This month</a>
+        <a asp-action="Calendar" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-departmentId="@dept" class="btn btn-outline-secondary" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Leave requests</a>
+    </div>
+</div>
+
+<form method="get" class="card glass mb-3 filter-bar">
+    <input type="hidden" name="year" value="@Model.Year" />
+    <input type="hidden" name="month" value="@Model.Month" />
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small" for="f-department">Department</label>
+            <select id="f-department" name="departmentId" asp-items="ViewBag.DepartmentList" class="form-select"><option value="">All departments</option></select>
+        </div>
+        <div class="col-sm-6 col-lg-4"><button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1"></i>Filter</button></div>
+    </div>
+</form>
+
+<div class="card glass">
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 small text-center align-middle leave-calendar">
+            <thead>
+                <tr>
+                    <th class="text-start">Employee</th>
+                    @foreach (var d in Model.Days)
+                    {
+                        var off = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || Model.Holidays.Contains(d);
+                        <th class="@(off ? "bg-body-secondary" : "")" title="@d.ToString("dddd d MMM")">@d.Day</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="@(Model.Days.Count + 1)" class="text-body-secondary py-4">Nobody is on leave this month.</td></tr>
+                }
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <th class="text-start fw-normal text-nowrap">@row.Name<div class="text-body-secondary">@row.DepartmentName</div></th>
+                        @foreach (var d in Model.Days)
+                        {
+                            var span = row.Spans.FirstOrDefault(s => s.StartDate <= d && s.EndDate >= d);
+                            var off = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || Model.Holidays.Contains(d);
+                            if (span is not null && !off)
+                            {
+                                <td class="@(span.Pending ? "bg-warning-subtle" : "bg-success-subtle")" title="@span.TypeName@(span.Pending ? " (waiting)" : "")">
+                                    <a asp-action="Details" asp-route-id="@span.RequestId" class="text-decoration-none stretched-link" aria-label="@span.TypeName, @d.ToString("d MMM")">&#9679;</a>
+                                </td>
+                            }
+                            else
+                            {
+                                <td class="@(off ? "bg-body-secondary" : "")"></td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

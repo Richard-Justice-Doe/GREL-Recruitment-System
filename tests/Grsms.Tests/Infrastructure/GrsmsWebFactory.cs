@@ -57,6 +57,7 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
         builder.UseSetting("Modules:MyTeam", "true");
         builder.UseSetting("Modules:UndoWithdrawal", "true");
         builder.UseSetting("Modules:Separations", "true");
+        builder.UseSetting("Modules:Leave", "true");
 
         builder.ConfigureTestServices(services =>
         {

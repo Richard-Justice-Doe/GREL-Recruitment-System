@@ -33,7 +33,8 @@
 <form asp-action="Save" method="post">
     <div class="card glass mb-3">
         <div class="card-body">
-            <div class="table-responsive">
+            @* 1 Dec 2026: the role names stay at the top while scrolling down the permissions (site.css, .permission-grid-scroll). *@
+            <div class="table-responsive permission-grid-scroll">
                 <table class="table table-sm align-middle permission-grid">
                     <thead>
                     <tr>

@@ -53,7 +53,8 @@
                     <span class="text-body-secondary">Thank you for applying. Your application was not taken further this time. We encourage you to apply for other vacancies.</span>
                     break;
                 case ApplicationStatus.Withdrawn:
-                    <span class="text-body-secondary">You withdrew this application.</span>
+                    <span class="text-body-secondary">You withdrew this application.@(Model.CanUndoWithdrawal ? " You can still undo this below."
+                        : Model.WithdrawalCanBeUndone ? $" The vacancy is closed (closing date {Model.ClosingDate:dd MMM yyyy}), so the withdrawal can no longer be undone." : "")</span>
                     break;
                 case ApplicationStatus.OfferDeclined:
                     <span class="text-body-secondary">You declined the offer for this position.</span>

@@ -1261,3 +1261,22 @@ details[open] > summary > .doc-chevron { transform: rotate(180deg); }
     .nav-tabs .nav-link { white-space: nowrap; padding: 0.5rem 0.7rem; }
     .page-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* 1 Dec 2026: Roles & permissions grid: the row of role names stays at the top while scrolling down the permissions, and the
+   Permission column stays at the left while scrolling sideways (phones). The grid scrolls inside its own box, sized to the
+   screen, because a sticky header cannot stick to the page from inside a sideways-scrolling table. */
+.permission-grid-scroll { max-height: calc(100vh - 12rem); overflow: auto; }
+.permission-grid-scroll .permission-grid { margin-bottom: 0; }
+.permission-grid-scroll .permission-grid thead th {
+    position: sticky; top: 0; z-index: 3;
+    background: var(--grsms-glass);
+    box-shadow: inset 0 -1px 0 var(--grsms-glass-border);
+}
+.permission-grid-scroll .permission-grid tbody th:first-child,
+.permission-grid-scroll .permission-grid tbody td:first-child,
+.permission-grid-scroll .permission-grid thead th:first-child {
+    position: sticky; left: 0; z-index: 2;
+    background: var(--grsms-glass);
+}
+.permission-grid-scroll .permission-grid thead th:first-child { z-index: 4; }
+.permission-grid-scroll .permission-grid tbody th[colspan] { position: static; } /* group headings span the row */

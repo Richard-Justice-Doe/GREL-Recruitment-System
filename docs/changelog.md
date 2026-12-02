@@ -14,6 +14,10 @@ Work done outside the numbered phases, newest first. Each entry says what change
   * **Left GREL according to the API** (`dateExited`, or a status such as Exited/Terminated): never added, never separated automatically. If still current in GRSMS, they are listed for HR to record the separation.
   * A wrong row (unknown department or site, no email, a duplicate) is **skipped and listed with the reason**; the others are imported. Fix it and import again. Running the import again with nothing changed does nothing.
   * Needs *Manage employees*. Nobody can change their own record this way.
+  * **Staff categories** (follow-up, after the first real import): the Data Hub puts *Junior*, *Senior*… in `employmentType`. These now count as **Permanent** for new people, and staff already in GRSMS keep their employment type.
+  * **Default site** (follow-up): a new setting on the Employee API page, *Default site for the import* (a site's name or code). People the API sends without a site get it. If it is empty, they are skipped as before.
+  * People who share an email in the Data Hub are still skipped (each account needs its own email); fix them in the Data Hub.
+* **Export to CSV** (follow-up): a button next to *Pull employees* that pulls the list and downloads it as a CSV file with the preview's columns. Values are protected against spreadsheet formulas. Nothing is saved.
 
 **Files:** `SettingCatalogue` (`Modules:EmployeeApiImport`), `EmployeeApiService` (paging, `ReadRecordsAsync`, `ToRecords`, `SetQuery`), `EmployeeService.ApiImport.cs` (new: `ImportFromApiAsync`, `ApiEmployee`), `EmployeeService` (partial; job change shared as `ApplyJobChangeAsync`), `EmployeeApiController.Import`, `Views/EmployeeApi/Index.cshtml`, docs/23.
 

@@ -118,6 +118,32 @@ public class EmployeeApiImportTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task A_staff_category_counts_as_Permanent_and_people_without_a_site_get_the_default_site()
+    {
+        AsHrManager();
+        var (dept, _, site) = await NamesAsync();
+
+        // No default site yet: skipped with a pointer to the setting.
+        var before = await ImportAsync(Person("DH-400", "Ekow", "Mensah", "e.mensah@grel.test", dept, "", "Clerk", type: "Junior"));
+        Assert.Contains("set a default site", Assert.Single(before.Skipped));
+
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.EmployeeApiDefaultSite] = site });
+        var after = await ImportAsync(Person("DH-400", "Ekow", "Mensah", "e.mensah@grel.test", dept, "", "Clerk", type: "Junior"),
+            Person("DH-401", "Adjoa", "Mensah", "a.mensah2@grel.test", dept, site, "Clerk", type: "Senior Staff"));
+        Assert.Empty(after.Skipped);
+        Assert.Equal(2, after.Added);
+        var ekow = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-400"));
+        Assert.Equal((EmploymentType.Permanent, 2), (ekow.EmploymentType, ekow.SiteId));
+
+        // Staff already in GRSMS keep their employment type.
+        await ImportAsync(Person("DH-402", "Kojo", "Mensah", "k.mensah@grel.test", dept, site, "Clerk", type: "Temporary"));
+        var again = await ImportAsync(Person("DH-402", "Kojo", "Mensah", "k.mensah@grel.test", dept, site, "Clerk", type: "Junior"));
+        Assert.Equal(1, again.Unchanged);
+        Assert.Equal(EmploymentType.Temporary, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-402"))).EmploymentType);
+    }
+
+    [Fact]
     public void The_API_answer_is_read_as_records_whatever_the_field_case_and_value_type()
     {
         var (records, error) = EmployeeApiService.ToRecords(

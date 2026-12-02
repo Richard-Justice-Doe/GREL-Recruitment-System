@@ -55,6 +55,13 @@ public partial class EmployeeService
 
     private static readonly string[] ProbationStatuses = ["probation", "onprobation", "probationary"];
 
+    /// <summary>
+    /// 2 Dec 2026: the Data Hub sends a staff category (Junior, Senior…) in employmentType rather than a contract type. Such people
+    /// count as Permanent when added; staff already in GRSMS keep the employment type they have.
+    /// </summary>
+    private static readonly string[] StaffCategories =
+        ["junior", "juniorstaff", "senior", "seniorstaff", "management", "managementstaff", "seniormanagement", "middlemanagement", "executive"];
+
     public async Task<EmployeeApiImportResult> ImportFromApiAsync(IReadOnlyList<IReadOnlyDictionary<string, string>> records, CancellationToken ct = default)
     {
         if (!ApiImportIsOn) return EmployeeApiImportResult.Failed("Importing from the Employee API is switched off (System settings → Modules in use).");
@@ -63,6 +70,8 @@ public partial class EmployeeService
 
         var deptList = await departments.ListAsync(d => d.IsActive, ct);
         var siteList = await sites.ListAsync(s => s.IsActive, ct);
+        var defaultSiteName = settingsStore.Get(SettingCatalogue.EmployeeApiDefaultSite)?.Trim() ?? "";
+        var defaultSite = defaultSiteName.Length == 0 ? null : FindPlace(siteList, defaultSiteName, defaultSiteName, s => s.Name, s => s.Code);
         var people = records.Select(ApiEmployee.From).ToList();
 
         var (added, updated, unchanged) = (0, 0, 0);
@@ -88,8 +97,9 @@ public partial class EmployeeService
                 problems.Add($"no active department '{(p.Department.Length > 0 ? p.Department : p.DepartmentCode)}' in GRSMS (add it, or give the GRSMS department that name)");
             if (site is null && p.Site.Length + p.SiteCode.Length > 0)
                 problems.Add($"no active site '{(p.Site.Length > 0 ? p.Site : p.SiteCode)}' in GRSMS (add it, or give the GRSMS site that name)");
-            EmploymentType? type = p.EmploymentType.Length == 0 ? null : ApiEmploymentType(p.EmploymentType);
-            if (p.EmploymentType.Length > 0 && type is null) problems.Add($"unknown employment type '{p.EmploymentType}'");
+            var isCategory = StaffCategories.Contains(p.EmploymentType.Replace(" ", "").Replace("-", "").Replace("_", "").ToLowerInvariant());
+            EmploymentType? type = p.EmploymentType.Length == 0 || isCategory ? null : ApiEmploymentType(p.EmploymentType);
+            if (p.EmploymentType.Length > 0 && !isCategory && type is null) problems.Add($"unknown employment type '{p.EmploymentType}'");
             var status = p.Status.Replace(" ", "").Replace("-", "").Replace("_", "").ToLowerInvariant();
             var hasLeft = p.ExitDate.Length > 0 || LeftStatuses.Contains(status);
             var managerId = await ApiManagerAsync(p.Manager, ct);
@@ -102,7 +112,13 @@ public partial class EmployeeService
                 if (p.HireDate.Length == 0) problems.Add("no dateEmployed");
                 else if (hired is null) problems.Add($"dateEmployed '{p.HireDate}' is not a date");
                 if (p.Department.Length + p.DepartmentCode.Length == 0) problems.Add("no department");
-                if (p.Site.Length + p.SiteCode.Length == 0) problems.Add("no site");
+                if (p.Site.Length + p.SiteCode.Length == 0)
+                {
+                    if (defaultSite is not null) site = defaultSite;
+                    else problems.Add(defaultSiteName.Length > 0
+                        ? $"no site, and the default site '{defaultSiteName}' (Employee API page) is not an active site in GRSMS"
+                        : "no site (or set a default site on the Employee API page)");
+                }
                 if (p.Position.Length == 0) problems.Add("no jobTitle");
                 if (p.Email.Length == 0) problems.Add("no email (GRSMS needs one for the account)");
                 else if (!seenEmails.Add(p.Email)) problems.Add($"{p.Email} is also the email of someone earlier in the list");

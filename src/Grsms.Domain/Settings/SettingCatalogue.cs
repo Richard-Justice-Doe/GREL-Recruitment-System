@@ -120,6 +120,7 @@ public static class SettingCatalogue
     public const string EmployeeApiTimeoutSeconds = "EmployeeApi:TimeoutSeconds";
     public const string EmployeeApiKey = "EmployeeApi:ApiKey";          // 2 Dec 2026 (secret)
     public const string EmployeeApiKeyHeader = "EmployeeApi:KeyHeader"; // 2 Dec 2026, default "Authorization"
+    public const string EmployeeApiDefaultSite = "EmployeeApi:DefaultSite"; // 2 Dec 2026: for people the API sends without a site
 
     public const string AiService = "AI service";
     public const string AiFeaturesGroup = "AI features";
@@ -256,6 +257,9 @@ public static class SettingCatalogue
             "Usually Authorization: the key is then sent as \"Bearer <key>\" (paste the whole value, e.g. \"Basic …\", for another scheme). " +
             "Some APIs want another header, e.g. x-api-key: the key is then sent as it is. To send the key in the address instead, " +
             "write ? and the parameter name, e.g. ?api_key.", SettingKind.Text, "Authorization", MaxLength: 100),
+        new(EmployeeApiDefaultSite, EmployeeApiGroup, "Default site for the import",
+            "The GRSMS site (name or code) given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = such people are skipped.",
+            SettingKind.Text, MaxLength: 150),
         new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),
         new(AiProviderKey, AiService, "Provider", "Anthropic (Claude), OpenAI, Azure OpenAI or Google Gemini.", SettingKind.Text, "Anthropic", MaxLength: 30),

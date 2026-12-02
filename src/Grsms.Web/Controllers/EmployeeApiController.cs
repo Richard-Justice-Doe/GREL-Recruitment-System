@@ -55,6 +55,22 @@ public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Emp
     public async Task<IActionResult> Pull(CancellationToken ct) => ShowPage(await api.PullAsync(ct));
 
     /// <summary>
+    /// 2 Dec 2026: "Export to CSV". Pulls the list again and downloads it with the same columns as the preview table (opens in
+    /// Excel). Nothing is saved in GRSMS. If the API fails, the page shows the error as for "Pull employees".
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Export(CancellationToken ct)
+    {
+        var result = await api.PullAsync(ct);
+        if (!result.Succeeded) return ShowPage(result);
+        var csv = new System.Text.StringBuilder();
+        csv.AppendLine(string.Join(",", result.Columns.Select(ReportsController.Cell)));
+        foreach (var row in result.Rows) csv.AppendLine(string.Join(",", row.Select(ReportsController.Cell)));
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray(); // BOM: Excel reads the accents
+        return File(bytes, "text/csv", $"grsms-employee-api-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
+    }
+
+    /// <summary>
     /// 2 Dec 2026: "Import into Employees" (Modules in use → "Import employees from the Employee API"). Pulls the list again and adds
     /// or updates the employees; the rules live in <see cref="Grsms.Application.Employees.EmployeeService.ImportFromApiAsync"/>.
     /// </summary>

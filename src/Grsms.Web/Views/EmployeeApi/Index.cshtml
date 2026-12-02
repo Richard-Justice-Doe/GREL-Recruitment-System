@@ -102,6 +102,10 @@
             <form asp-action="Pull" method="post">
                 <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
             </form>
+            @* 2 Dec 2026: the pulled list as a CSV file (same columns as the preview table). *@
+            <form asp-action="Export" method="post">
+                <button type="submit" class="btn btn-outline-secondary" disabled="@(!urlSet)"><i class="fa-solid fa-file-csv me-1"></i>Export to CSV</button>
+            </form>
             @if (canImport)
             {
                 @* 2 Dec 2026: Modules in use → "Import employees from the Employee API". *@

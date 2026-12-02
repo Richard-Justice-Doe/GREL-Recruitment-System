@@ -44,6 +44,25 @@
                                 <div class="small mt-1"><span class="badge rounded-pill badge-soft-success"><i class="fa-solid fa-key me-1"></i>A key is saved</span></div>
                             }
                         }
+                        else if (d.Key is SettingCatalogue.EmployeeApiDefaultSite or SettingCatalogue.EmployeeApiNewDepartmentDivision)
+                        {
+                            @* 2 Dec 2026: picked from the active sites / divisions (the name is saved, as before). *@
+                            var options = (d.Key == SettingCatalogue.EmployeeApiDefaultSite ? ViewBag.SiteOptions : ViewBag.DivisionOptions)
+                                as IReadOnlyList<Grsms.Application.Organization.LookupItem> ?? [];
+                            var current = r.Value ?? "";
+                            var known = options.Any(o => string.Equals(o.Text, current, StringComparison.OrdinalIgnoreCase));
+                            <select id="@id" name="@d.Key" class="form-select">
+                                <option value="" selected="@(current.Length == 0)">@(d.Key == SettingCatalogue.EmployeeApiDefaultSite ? "None (people without a site are skipped)" : "Choose a division")</option>
+                                @if (!known && current.Length > 0)
+                                {
+                                    <option value="@current" selected>@current (not an active @(d.Key == SettingCatalogue.EmployeeApiDefaultSite ? "site" : "division"))</option>
+                                }
+                                @foreach (var o in options)
+                                {
+                                    <option value="@o.Text" selected="@(string.Equals(o.Text, current, StringComparison.OrdinalIgnoreCase))">@o.Text</option>
+                                }
+                            </select>
+                        }
                         else
                         {
                             <input id="@id" name="@d.Key" type="@(d.Kind == SettingKind.Number ? "number" : "text")" class="form-control"

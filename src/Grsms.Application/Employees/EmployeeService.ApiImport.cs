@@ -82,7 +82,7 @@ public partial class EmployeeService
     private async Task<EmployeeApiImportResult> ImportRecordsAsync(IReadOnlyList<IReadOnlyDictionary<string, string>> records, string source, CancellationToken ct)
     {
         var deptList = (await departments.ListAsync(d => d.IsActive, ct)).ToList();
-        var siteList = await sites.ListAsync(s => s.IsActive, ct);
+        var siteList = (await sites.ListAsync(s => s.IsActive, ct)).ToList();
         var defaultSiteName = settingsStore.Get(SettingCatalogue.EmployeeApiDefaultSite)?.Trim() ?? "";
         var defaultSite = defaultSiteName.Length == 0 ? null : FindPlace(siteList, defaultSiteName, defaultSiteName, s => s.Name, s => s.Code);
         var people = records.Select(ApiEmployee.From).ToList();
@@ -121,7 +121,19 @@ public partial class EmployeeService
                 else problems.Add($"no active department '{(p.Department.Length > 0 ? p.Department : p.DepartmentCode)}' in GRSMS (add it, or give the GRSMS department that name)");
             }
             if (site is null && p.Site.Length + p.SiteCode.Length > 0)
-                problems.Add($"no active site '{(p.Site.Length > 0 ? p.Site : p.SiteCode)}' in GRSMS (add it, or give the GRSMS site that name)");
+            {
+                if (ImportCreatesDepartments) // 2 Dec 2026: the same switch creates missing sites
+                {
+                    var (created, problem) = await CreateSiteAsync(p.Site, p.SiteCode, siteList, ct);
+                    if (created is not null)
+                    {
+                        site = created;
+                        notes.Add($"Site '{created.Name}' (code {created.Code}) was created. Add its type and location in Administration → Sites if needed.");
+                    }
+                    else problems.Add(problem!);
+                }
+                else problems.Add($"no active site '{(p.Site.Length > 0 ? p.Site : p.SiteCode)}' in GRSMS (add it, or give the GRSMS site that name)");
+            }
             var isCategory = StaffCategories.Contains(p.EmploymentType.Replace(" ", "").Replace("-", "").Replace("_", "").ToLowerInvariant());
             EmploymentType? type = p.EmploymentType.Length == 0 || isCategory ? null : ApiEmploymentType(p.EmploymentType);
             if (p.EmploymentType.Length > 0 && !isCategory && type is null) problems.Add($"unknown employment type '{p.EmploymentType}'");
@@ -244,18 +256,44 @@ public partial class EmployeeService
         if (division is null)
             return (null, $"no department '{name}' in GRSMS, and the division for new departments ('{divisionName}', Employee API page) is not an active division");
 
-        if (code.Length is 0 or > 20)
-        {
-            var made = new string(name.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
-            code = made.Length == 0 ? "DEPT" : made[..Math.Min(made.Length, 16)];
-            var first = code;
-            for (var i = 2; all.Any(d => Same(d.Code, code)); i++) code = $"{first}-{i}";
-        }
+        if (code.Length is 0 or > 20) code = MakeCode(name, "DEPT", all.Select(d => d.Code));
         var department = new Department { Name = name, Code = code, DivisionId = division.Id, IsActive = true, Description = "Created by an employee import from the Data Hub." };
         departments.Add(department);
         await unitOfWork.SaveChangesAsync(ct);
         active.Add(department);
         return (department, null);
+    }
+
+    /// <summary>
+    /// 2 Dec 2026: a site the Data Hub names but GRSMS does not have (same switch as departments). Name = siteName, code = siteId
+    /// (or made from the name). An inactive site with that name or code is not reopened.
+    /// </summary>
+    private async Task<(Site? Created, string? Problem)> CreateSiteAsync(string name, string code, List<Site> active, CancellationToken ct)
+    {
+        name = Collapse(name.Length > 0 ? name : code);
+        code = code.Trim().ToUpperInvariant();
+        if (name.Length > 150) return (null, $"site name '{name}' is longer than 150 characters");
+        var all = await sites.ListAsync(ct: ct);
+        if (all.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase) ||
+                                    (code.Length > 0 && string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase))) is { } inactive)
+            return (null, $"site '{inactive.Name}' is inactive in GRSMS (switch it back on in Administration → Sites)");
+        if (code.Length is 0 or > 20) code = MakeCode(name, "SITE", all.Select(s => s.Code));
+        var site = new Site { Name = name, Code = code, IsActive = true };
+        sites.Add(site);
+        await unitOfWork.SaveChangesAsync(ct);
+        active.Add(site);
+        return (site, null);
+    }
+
+    /// <summary>A code from a name ("TBU Factory" → "TBUFACTORY"), at most 20 characters, not used yet ("-2", "-3"… if it is).</summary>
+    private static string MakeCode(string name, string fallback, IEnumerable<string> used)
+    {
+        var taken = used.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var made = new string(name.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
+        var first = made.Length == 0 ? fallback : made[..Math.Min(made.Length, 16)];
+        var code = first;
+        for (var i = 2; taken.Contains(code); i++) code = $"{first}-{i}";
+        return code;
     }
 
     /// <summary>

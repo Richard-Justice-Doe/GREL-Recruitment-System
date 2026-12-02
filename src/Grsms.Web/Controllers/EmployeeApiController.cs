@@ -11,9 +11,10 @@ namespace Grsms.Web.Controllers;
 /// the Admin can pull the list and see it as a table (preview only, nothing is stored). The rules live in <see cref="EmployeeApiService"/>.
 /// </summary>
 [Authorize(Policy = Policies.SystemSettings)]
-public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Employees.EmployeeService employees) : AppController
+public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Employees.EmployeeService employees,
+    Grsms.Application.Organization.ISiteService siteList, Grsms.Application.Organization.IDivisionService divisionList) : AppController
 {
-    public IActionResult Index() => ShowPage(null);
+    public Task<IActionResult> Index(CancellationToken ct) => ShowPageAsync(null, ct: ct);
 
     [HttpPost]
     [Authorize(Policy = Policies.ManageSystemSettings)]
@@ -48,11 +49,11 @@ public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Emp
     {
         var r = await api.TestKeyAsync(Request.Form[SettingCatalogue.EmployeeApiUrl].FirstOrDefault(),
             Request.Form[SettingCatalogue.EmployeeApiKey].FirstOrDefault(), Request.Form[SettingCatalogue.EmployeeApiKeyHeader].FirstOrDefault(), ct);
-        return ShowPage(null, r);
+        return await ShowPageAsync(null, r, ct: ct);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Pull(CancellationToken ct) => ShowPage(await api.PullAsync(ct));
+    public async Task<IActionResult> Pull(CancellationToken ct) => await ShowPageAsync(await api.PullAsync(ct), ct: ct);
 
     /// <summary>
     /// 2 Dec 2026: "Export to CSV". Pulls the list again and downloads it with the same columns as the preview table (opens in
@@ -62,7 +63,7 @@ public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Emp
     public async Task<IActionResult> Export(CancellationToken ct)
     {
         var result = await api.PullAsync(ct);
-        if (!result.Succeeded) return ShowPage(result);
+        if (!result.Succeeded) return await ShowPageAsync(result, ct: ct);
         var csv = new System.Text.StringBuilder();
         csv.AppendLine(string.Join(",", result.Columns.Select(ReportsController.Cell)));
         foreach (var row in result.Rows) csv.AppendLine(string.Join(",", row.Select(ReportsController.Cell)));
@@ -81,17 +82,20 @@ public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Emp
         if (!employees.MayImportFromApi) return NotFound();
         var (records, error) = await api.ReadRecordsAsync(Grsms.Application.Employees.EmployeeService.MaxImportRows, ct);
         var result = error is not null ? Grsms.Application.Employees.EmployeeApiImportResult.Failed(error) : await employees.ImportFromApiAsync(records, ct);
-        return ShowPage(null, import: result);
+        return await ShowPageAsync(null, import: result, ct: ct);
     }
 
-    private IActionResult ShowPage(EmployeeApiResult? result, EmployeeApiService.KeyTestResult? test = null,
-        Grsms.Application.Employees.EmployeeApiImportResult? import = null)
+    private async Task<IActionResult> ShowPageAsync(EmployeeApiResult? result, EmployeeApiService.KeyTestResult? test = null,
+        Grsms.Application.Employees.EmployeeApiImportResult? import = null, CancellationToken ct = default)
     {
         ViewBag.CanManage = api.CanManage;
         ViewBag.Result = result;
         ViewBag.KeyTest = test;
         ViewBag.CanImport = employees.MayImportFromApi;
         ViewBag.Import = import;
+        // 2 Dec 2026: the default site and the division for new departments are picked from lists.
+        ViewBag.SiteOptions = await siteList.GetActiveLookupAsync(ct);
+        ViewBag.DivisionOptions = await divisionList.GetActiveLookupAsync(ct);
         return View("Index", api.GetFields());
     }
 }

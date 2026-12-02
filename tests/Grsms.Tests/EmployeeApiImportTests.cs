@@ -28,11 +28,11 @@ public class EmployeeApiImportTests : OnboardingTestBase
          (await db.Sites.SingleAsync(s => s.Id == 2)).Name));
 
     private static Dictionary<string, string> Person(string id, string first, string last, string email, string dept, string site, string job,
-        string managerN1 = "", string type = "Permanent", string status = "Active", string hired = "2019-03-01T00:00:00", string exited = "") =>
+        string managerN1 = "", string type = "Permanent", string status = "Active", string hired = "2019-03-01T00:00:00", string exited = "", string siteId = "") =>
         new()
         {
             ["employeeId"] = id, ["firstName"] = first, ["lastName"] = last, ["fullName"] = $"{first} {last}", ["departmentId"] = "", ["departmentName"] = dept,
-            ["siteId"] = "", ["siteName"] = site, ["jobTitle"] = job, ["employmentType"] = type, ["employmentStatus"] = status, ["dateEmployed"] = hired,
+            ["siteId"] = siteId, ["siteName"] = site, ["jobTitle"] = job, ["employmentType"] = type, ["employmentStatus"] = status, ["dateEmployed"] = hired,
             ["dateExited"] = exited, ["gender"] = "F", ["managerN1"] = managerN1, ["manager"] = "", ["isManager"] = "false", ["email"] = email
         };
 
@@ -189,6 +189,13 @@ public class EmployeeApiImportTests : OnboardingTestBase
         var dept = await Db(db => db.Departments.SingleAsync(d => d.Name == "TBU Factory"));
         Assert.Equal("Operations", await Db(db => db.Divisions.Where(d => d.Id == dept.DivisionId).Select(d => d.Name).SingleAsync()));
         Assert.Equal(dept.Id, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-600"))).DepartmentId);
+
+        // A missing site is created the same way (code = siteId).
+        var withSite = await ImportAsync(Person("DH-602", "Kojo", "Ansah", "k.ansah@grel.test", "TBU Factory", "Twifo Estate", "Operator", siteId: "twf"));
+        Assert.Equal(1, withSite.Added);
+        Assert.Contains("Site 'Twifo Estate' (code TWF) was created", Assert.Single(withSite.Notes));
+        var twifo = await Db(db => db.Sites.SingleAsync(s => s.Name == "Twifo Estate"));
+        Assert.Equal(twifo.Id, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-602"))).SiteId);
     }
 
     [Fact]

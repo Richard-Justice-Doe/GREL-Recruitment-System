@@ -61,8 +61,8 @@
                     <tr><th>employeeId *</th><td>The staff number. This is what matches the person to GRSMS.</td></tr>
                     <tr><th>firstName, lastName, fullName *</th><td>fullName, or first and last name.</td></tr>
                     <tr><th>departmentId, departmentName *</th><td>The department's name (or code). A department GRSMS does not have is created if
-                        <em>Modules in use → Employee imports create missing departments</em> is on; otherwise the person is skipped.</td></tr>
-                    <tr><th>siteId, siteName</th><td>The site's name or code. Empty = the default site set on the Employee API page.</td></tr>
+                        <em>Modules in use → Employee imports create missing departments and sites</em> is on; otherwise the person is skipped.</td></tr>
+                    <tr><th>siteId, siteName</th><td>The site's name or code. A site GRSMS does not have is created if <em>Modules in use → Employee imports create missing departments and sites</em> is on. Empty = the default site set on the Employee API page.</td></tr>
                     <tr><th>jobTitle *</th><td>e.g. Field Supervisor.</td></tr>
                     <tr><th>employmentType</th><td>Permanent, Contract, Temporary, Casual, Internship, National Service. Junior / Senior count as Permanent.</td></tr>
                     <tr><th>employmentStatus</th><td>Active, or Probation. Exited / Terminated… = has left: not added.</td></tr>

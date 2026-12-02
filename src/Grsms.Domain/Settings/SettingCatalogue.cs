@@ -237,10 +237,10 @@ public static class SettingCatalogue
             "On = Administration → Employee API shows \"Import into Employees\": people new to GRSMS are added (no email is sent) and the job details of staff already " +
             "in GRSMS are brought up to date (a new job history line). Off = the Employee API page is a preview only. Employees already imported stay.",
             SettingKind.Switch, "false"),
-        new(ImportCreatesDepartmentsModule, ModulesGroup, "Employee imports create missing departments",
-            "On = when the Employee API import or a Data Hub file (Employees → Import) names a department GRSMS does not have, it is created " +
-            "(name = departmentName, code = departmentId) in the division set on the Employee API page; HR then sets its Head of Department. " +
-            "Off = such people are skipped until the department is added by hand. Departments already created stay.",
+        new(ImportCreatesDepartmentsModule, ModulesGroup, "Employee imports create missing departments and sites",
+            "On = when the Employee API import or a Data Hub file (Employees → Import) names a department or site GRSMS does not have, it is created " +
+            "(name = departmentName / siteName, code = departmentId / siteId); a department goes in the division set on the Employee API page and HR then " +
+            "sets its Head of Department. Off = such people are skipped until it is added by hand. Departments and sites already created stay.",
             SettingKind.Switch, "false"),
         new(AutoAdvanceModule, ModulesGroup, "Move stages on automatically",
             "On = a stage moves to the next by itself once everything it needs is in: an application is shortlisted when the Head of Department agrees with the recruiter's \"shortlist\"; " +
@@ -265,10 +265,10 @@ public static class SettingCatalogue
             "Some APIs want another header, e.g. x-api-key: the key is then sent as it is. To send the key in the address instead, " +
             "write ? and the parameter name, e.g. ?api_key.", SettingKind.Text, "Authorization", MaxLength: 100),
         new(EmployeeApiDefaultSite, EmployeeApiGroup, "Default site for the import",
-            "The GRSMS site (name or code) given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = such people are skipped.",
+            "The GRSMS site given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = such people are skipped.",
             SettingKind.Text, MaxLength: 150),
         new(EmployeeApiNewDepartmentDivision, EmployeeApiGroup, "Division for departments the import creates",
-            "The GRSMS division (name or code) a new department is put in when an import creates it (Modules in use → \"Employee imports create missing departments\"). " +
+            "The GRSMS division a new department is put in when an import creates it (Modules in use → \"Employee imports create missing departments\"). " +
             "HR can move it afterwards in Administration → Departments.", SettingKind.Text, "Operations", MaxLength: 150),
         new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),

@@ -298,7 +298,8 @@ public partial class EmployeeService
         return t switch
         {
             "permanentstaff" or "fulltime" or "fulltimepermanent" or "established" => EmploymentType.Permanent,
-            "fixedterm" or "fixedtermcontract" or "contractstaff" or "contractual" => EmploymentType.FixedTermContract,
+            "fixedterm" or "fixedtermcontract" or "contractstaff" or "contractual"
+                or "ftcontract" or "ftc" or "ft" or "fixedtermstaff" => EmploymentType.FixedTermContract, // 2 Dec 2026: the Data Hub writes "FT Contract"
             "temp" or "temporarystaff" => EmploymentType.Temporary,
             "daily" or "casualworker" or "casuallabour" => EmploymentType.Casual,
             "intern" or "internship" or "attachment" or "industrialattachment" => EmploymentType.Internship,

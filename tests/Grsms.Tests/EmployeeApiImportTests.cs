@@ -133,9 +133,11 @@ public class EmployeeApiImportTests : OnboardingTestBase
         using (var scope = _db.NewScope())
             await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.EmployeeApiDefaultSite] = site });
         var after = await ImportAsync(Person("DH-400", "Ekow", "Mensah", "e.mensah@grel.test", dept, "", "Clerk", type: "Junior"),
-            Person("DH-401", "Adjoa", "Mensah", "a.mensah2@grel.test", dept, site, "Clerk", type: "Senior Staff"));
+            Person("DH-401", "Adjoa", "Mensah", "a.mensah2@grel.test", dept, site, "Clerk", type: "Senior Staff"),
+            Person("DH-403", "Kwesi", "Mensah", "k.mensah3@grel.test", dept, site, "Clerk", type: "FT Contract"));
         Assert.Empty(after.Skipped);
-        Assert.Equal(2, after.Added);
+        Assert.Equal(3, after.Added);
+        Assert.Equal(EmploymentType.FixedTermContract, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-403"))).EmploymentType);
         var ekow = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-400"));
         Assert.Equal((EmploymentType.Permanent, 2), (ekow.EmploymentType, ekow.SiteId));
 

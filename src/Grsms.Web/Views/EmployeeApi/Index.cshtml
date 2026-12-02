@@ -65,6 +65,15 @@
             </form>
         }
         <hr />
+        @if (canManage && urlSet && Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiKey && r.HasValue))
+        {
+            @* 2 Dec 2026: tries the saved key in the common headers and address parameters; keeps the one the API accepts. *@
+            <form asp-action="Detect" method="post" class="float-end">
+                <button type="submit" class="btn btn-outline-secondary" title="Sends the saved key to the saved URL in each common place (Authorization, x-api-key, ?api_key…) and keeps the one the API accepts.">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Find how the API wants the key
+                </button>
+            </form>
+        }
         <form asp-action="Pull" method="post">
             <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
             @if (!urlSet)

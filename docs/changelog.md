@@ -15,6 +15,7 @@ A 401 or 403 now says whether no key was sent or the key was refused. The key ne
 Later the same day (the key was refused in the Authorization header):
 * A refusal now shows **what the API asks for** (its `WWW-Authenticate` header) and **the start of its answer**, with the key blanked out.
 * **`?name`** in the header box (e.g. `?api_key`) sends the key in the address instead of a header.
+* **Find how the API wants the key** (Super Admin): sends the saved key to the saved URL in each common place in turn: `Authorization` (Bearer), `x-api-key`, `api-key`, `apikey`, `x-auth-token`, `x-access-token`, `token`, `?api_key`, `?apikey`, `?key`, `?token`, `?access_token`. It saves the first place the API accepts (any answer but 401/403). If that answer was not a success (e.g. 404), it says the URL is probably not the employee list. The key only ever goes to the saved URL. Test: `EmployeeApiKeyTests` (408 tests pass).
 
 **Files:** `SettingCatalogue` (`EmployeeApi:ApiKey`, `EmployeeApi:KeyHeader`), `EmployeeApiService` (`AuthHeader`, `ClearKeyAsync`, checks on save), `IEmployeeApiClient`/`EmployeeApiClient` (the header), `EmployeeApiController.ClearKey`, `Views/EmployeeApi/Index.cshtml`.
 

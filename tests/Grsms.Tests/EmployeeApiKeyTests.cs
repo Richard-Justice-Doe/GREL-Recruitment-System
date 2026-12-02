@@ -24,6 +24,58 @@ public class EmployeeApiKeyTests
     }
 
     [Fact]
+    public async Task Find_how_the_API_wants_the_key_tries_the_common_places_and_saves_the_one_that_works()
+    {
+        // 2 Dec 2026: an API that only accepts the key in an x-api-key header ("Authentication is required" otherwise).
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var seen = new List<string>();
+        var server = Task.Run(async () =>
+        {
+            while (true)
+            {
+                using var socket = await listener.AcceptTcpClientAsync();
+                var stream = socket.GetStream();
+                var buffer = new byte[8192];
+                var request = Encoding.ASCII.GetString(buffer, 0, await stream.ReadAsync(buffer));
+                seen.Add(request);
+                var ok = request.Contains("x-api-key: k-123", StringComparison.OrdinalIgnoreCase);
+                var body = ok ? "[{\"staffNo\":\"GREL-1\"}]" : "{\"success\":false,\"message\":\"Authentication is required.\"}";
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                    $"HTTP/1.1 {(ok ? "200 OK" : "401 Unauthorized")}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
+                if (ok) return;
+            }
+        });
+
+        using var db = new Infrastructure.TestDatabase();
+        db.CurrentUser.SignInAs("sa", "Super Admin", Grsms.Domain.Security.Roles.SuperAdmin);
+        using (var scope = db.NewScope())
+            await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ISettingsStore>(scope.ServiceProvider)
+                .SaveAsync(new Dictionary<string, string?>
+                {
+                    [Grsms.Domain.Settings.SettingCatalogue.EmployeeApiUrl] = $"http://127.0.0.1:{port}/api/employees",
+                    [Grsms.Domain.Settings.SettingCatalogue.EmployeeApiKey] = "k-123"
+                });
+        using (var scope = db.NewScope())
+        {
+            var api = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<EmployeeApiService>(scope.ServiceProvider);
+            var r = await api.DetectAsync();
+            Assert.Null(r.Error);
+            Assert.Equal("x-api-key", r.Found);
+            Assert.Equal(["Authorization", "x-api-key"], r.Attempts.Select(a => a.Place));
+            Assert.Equal(401, r.Attempts[0].Status);
+        }
+        using (var scope = db.NewScope())
+        {
+            var store = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ISettingsStore>(scope.ServiceProvider);
+            Assert.Equal("x-api-key", store.Get(Grsms.Domain.Settings.SettingCatalogue.EmployeeApiKeyHeader)); // saved
+        }
+        await server;
+        listener.Stop();
+    }
+
+    [Fact]
     public async Task The_client_sends_the_key_and_the_API_answers()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

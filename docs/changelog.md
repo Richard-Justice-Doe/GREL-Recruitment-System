@@ -10,6 +10,8 @@ Work done outside the numbered phases, newest first. Each entry says what change
 * **The sidebar is a navy card** floating on the page. At the top, on a teal panel: the person's photo in a white ring (initials when there is none; it links to My photo), their name and email. The current page is a light pill joining the page, with curved corners. This month's calendar, with today marked, is at the bottom (hidden on short screens). Dark mode has its own colours.
 * **"My account"** sits under the person at the top of the sidebar: My profile, My photo, My probation, Job openings, My applications, My audit trail, Change password, Two-step sign-in (candidates: My audit trail and Change password; their other pages are already in their menu). It opens by itself on those pages.
 * **The account menu in the top bar** now has **Sign out** only.
+* **GREL colours** (user's request): the card is a deep GREL green, the person's panel GREL green (#1f6b4a), the calendar pale green with today in GREL green; the initials in the top bar are green too. Gold focus outlines.
+* **Menu groups start closed** (user's request) and open only when clicked; GRSMS remembers each person's choice in their browser. The group holding the current page no longer opens by itself: its heading is highlighted with a gold "You are here".
 * The menu's links and the rules for who sees them are unchanged.
 
 **Files:** `Views/Shared/_Sidebar.cshtml`, `Views/Shared/_Layout.cshtml`, `wwwroot/css/site.css` (§4b), `OnboardingWebTests` (a flat menu now has one group: My account).

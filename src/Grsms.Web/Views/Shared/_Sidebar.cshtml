@@ -12,7 +12,9 @@
    Usability U1 (docs/28) still applies: staff's own "My applications / Job openings / My probation" live in the menu under
    their name; Heads of Department without a recruitment role don't see Screening or Hiring & offers (Helpers/MenuRules.cs);
    someone with 7 links or fewer gets one flat list, without group headings.
-   A group is a <details> element: it opens and closes without script; site.js remembers which groups you opened. *@
+   A group is a <details> element: it opens and closes without script; site.js remembers which groups you opened.
+   2 Dec 2026 (user): groups start CLOSED and never open by themselves, not even for the current page; the heading of the
+   group holding the current page is highlighted instead (site.css, data-nav-current). *@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService Auth
 @inject NavCounts Nav
@@ -94,8 +96,8 @@
         if (!groupOpen) return Microsoft.AspNetCore.Html.HtmlString.Empty;
         var badge = waiting > 0 ? $"<span class=\"nav-count attention group-count\" title=\"Waiting for you\">{waiting}</span>" : "";
         return new Microsoft.AspNetCore.Html.HtmlString(
-            $"<details class=\"nav-group group-{key}\" data-nav-group=\"{key}\" data-nav-current=\"{(current == label ? "yes" : "no")}\" open>" +
-            $"<summary><span class=\"group-dot\" aria-hidden=\"true\"></span> {System.Net.WebUtility.HtmlEncode(label)} {badge}" +
+            $"<details class=\"nav-group group-{key}\" data-nav-group=\"{key}\" data-nav-current=\"{(current == label ? "yes" : "no")}\">" +
+            $"<summary><span class=\"group-dot\" aria-hidden=\"true\"></span> {System.Net.WebUtility.HtmlEncode(label)} {(current == label ? "<span class=\"here-tag\">You are here</span>" : "")}{badge}" +
             "<i class=\"fa-solid fa-chevron-down group-chevron\" aria-hidden=\"true\"></i></summary>");
     }
 
@@ -126,8 +128,8 @@
 
     <nav class="nav flex-column">
         @* The person's own pages (2 Dec 2026: moved here from the account menu in the top bar, which keeps Sign out). *@
-        <details class="nav-group group-me" data-nav-group="me" data-nav-current="@(onMyPage ? "yes" : "no")" @(onMyPage ? "open" : "")>
-            <summary><span class="group-dot" aria-hidden="true"></span> My account <i class="fa-solid fa-chevron-down group-chevron" aria-hidden="true"></i></summary>
+        <details class="nav-group group-me" data-nav-group="me" data-nav-current="@(onMyPage ? "yes" : "no")">
+            <summary><span class="group-dot" aria-hidden="true"></span> My account @if (onMyPage) { <span class="here-tag">You are here</span> }<i class="fa-solid fa-chevron-down group-chevron" aria-hidden="true"></i></summary>
             @if (!isCandidate)
             {
                 <a class="nav-link @MyActive(controller == "Profile")" asp-controller="Profile" asp-action="Index"><i class="fa-regular fa-id-card"></i> My profile</a>

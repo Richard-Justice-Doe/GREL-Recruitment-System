@@ -71,15 +71,17 @@
         });
 
         // ---- 2b. Menu groups (Hire, Onboard, ...) remember being opened or closed in this browser.
-        // The group holding the current page always stays open (data-nav-current="yes").
+        // 2 Dec 2026 (user): groups start closed and open only when the person opens them (remembered here); the group holding
+        // the current page no longer opens by itself (its heading is highlighted instead, site.css).
+        // A new key ("-v2"), so choices saved while every group started open don't reopen them.
         var navState = {};
-        try { navState = JSON.parse(localStorage.getItem("grsms-nav-groups") || "{}") || {}; } catch (e) { navState = {}; }
+        try { navState = JSON.parse(localStorage.getItem("grsms-nav-groups-v2") || "{}") || {}; } catch (e) { navState = {}; }
         document.querySelectorAll("details[data-nav-group]").forEach(function (group) {
             var key = group.getAttribute("data-nav-group");
-            if (group.getAttribute("data-nav-current") !== "yes" && typeof navState[key] === "boolean") group.open = navState[key];
+            if (typeof navState[key] === "boolean") group.open = navState[key];
             group.addEventListener("toggle", function () {
                 navState[key] = group.open;
-                try { localStorage.setItem("grsms-nav-groups", JSON.stringify(navState)); } catch (e) { /* private mode: ignore */ }
+                try { localStorage.setItem("grsms-nav-groups-v2", JSON.stringify(navState)); } catch (e) { /* private mode: ignore */ }
             });
         });
 

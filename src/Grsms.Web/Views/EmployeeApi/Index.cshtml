@@ -52,7 +52,7 @@
                             var current = r.Value ?? "";
                             var known = options.Any(o => string.Equals(o.Text, current, StringComparison.OrdinalIgnoreCase));
                             <select id="@id" name="@d.Key" class="form-select">
-                                <option value="" selected="@(current.Length == 0)">@(d.Key == SettingCatalogue.EmployeeApiDefaultSite ? "None (people without a site are skipped)" : "Choose a division")</option>
+                                <option value="" selected="@(current.Length == 0)">@(d.Key == SettingCatalogue.EmployeeApiDefaultSite ? "None (people without a site go to “Site not set (Data Hub)”, or are skipped if imports may not create sites)" : "Choose a division")</option>
                                 @if (!known && current.Length > 0)
                                 {
                                     <option value="@current" selected>@current (not an active @(d.Key == SettingCatalogue.EmployeeApiDefaultSite ? "site" : "division"))</option>

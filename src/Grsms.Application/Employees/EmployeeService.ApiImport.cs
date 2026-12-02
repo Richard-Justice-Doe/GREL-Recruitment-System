@@ -52,6 +52,10 @@ public partial class EmployeeService
 
     private const string ApiSource = "the Employee API (Data Hub)";
 
+    /// <summary>2 Dec 2026: the site for people the Data Hub sends without one, when no default site is picked.</summary>
+    public const string UnsetSiteName = "Site not set (Data Hub)";
+    private const string UnsetSiteCode = "NOSITE";
+
     /// <summary>2 Dec 2026: Modules in use → "Employee imports create missing departments".</summary>
     public bool ImportCreatesDepartments => settingsStore.GetBool(SettingCatalogue.ImportCreatesDepartmentsModule);
 
@@ -93,6 +97,8 @@ public partial class EmployeeService
         var seenNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var managerLater = new List<(int EmployeeId, string Manager)>(); // new people whose manager is also new in this import
+        Site? unsetSite = null;
+        string? unsetSiteProblem = null;
 
         foreach (var p in people)
         {
@@ -151,7 +157,25 @@ public partial class EmployeeService
                 if (p.Department.Length + p.DepartmentCode.Length == 0) problems.Add("no department");
                 if (p.Site.Length + p.SiteCode.Length == 0)
                 {
+                    // 2 Dec 2026: no default site picked, but imports may create places → everyone without a site goes to one
+                    // "Site not set (Data Hub)" site (created once), so the whole list is imported in one go; HR moves them later.
+                    if (defaultSite is null && defaultSiteName.Length == 0 && ImportCreatesDepartments)
+                    {
+                        if (unsetSite is null && unsetSiteProblem is null)
+                        {
+                            unsetSite = FindPlace(siteList, UnsetSiteName, UnsetSiteCode, s => s.Name, s => s.Code);
+                            if (unsetSite is null)
+                            {
+                                (unsetSite, unsetSiteProblem) = await CreateSiteAsync(UnsetSiteName, UnsetSiteCode, siteList, ct);
+                                if (unsetSite is not null)
+                                    notes.Add($"People the Data Hub sends without a site were put in the site '{UnsetSiteName}'. Move them to their real site " +
+                                              "(Employees → filter by that site), or pick a default site on the Employee API page.");
+                            }
+                        }
+                        defaultSite = unsetSite;
+                    }
                     if (defaultSite is not null) site = defaultSite;
+                    else if (unsetSiteProblem is not null) problems.Add($"no site, and {unsetSiteProblem}");
                     else problems.Add(defaultSiteName.Length > 0
                         ? $"no site, and the default site '{defaultSiteName}' (Employee API page) is not an active site in GRSMS"
                         : "no site (or set a default site on the Employee API page)");

@@ -199,6 +199,29 @@ public class EmployeeApiImportTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task With_the_switch_on_and_no_default_site_everyone_without_a_site_goes_to_Site_not_set()
+    {
+        AsHrManager();
+        var (dept, _, _) = await NamesAsync();
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.ImportCreatesDepartmentsModule] = "true" });
+
+        var result = await ImportAsync(Person("DH-700", "Ekua", "Arhin", "e.arhin@grel.test", dept, "", "Clerk"),
+            Person("DH-701", "Kobina", "Arhin", "k.arhin@grel.test", dept, "", "Clerk"));
+        Assert.Empty(result.Skipped);
+        Assert.Equal(2, result.Added);
+        Assert.Contains(EmployeeService.UnsetSiteName, Assert.Single(result.Notes)); // created once, not per person
+        var unset = await Db(db => db.Sites.SingleAsync(s => s.Name == EmployeeService.UnsetSiteName));
+        Assert.All(await Db(db => db.Employees.Where(e => e.EmployeeNumber.StartsWith("DH-70")).ToListAsync()), e => Assert.Equal(unset.Id, e.SiteId));
+
+        // The next import reuses it.
+        var again = await ImportAsync(Person("DH-702", "Esi", "Arhin", "es.arhin@grel.test", dept, "", "Clerk"));
+        Assert.Equal(1, again.Added);
+        Assert.Empty(again.Notes);
+        Assert.Equal(1, await Db(db => db.Sites.CountAsync(s => s.Name == EmployeeService.UnsetSiteName)));
+    }
+
+    [Fact]
     public async Task A_Data_Hub_file_on_Employees_Import_follows_the_API_rules()
     {
         AsHrManager();

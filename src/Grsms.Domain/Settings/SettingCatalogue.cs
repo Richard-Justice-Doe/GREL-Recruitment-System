@@ -265,7 +265,8 @@ public static class SettingCatalogue
             "Some APIs want another header, e.g. x-api-key: the key is then sent as it is. To send the key in the address instead, " +
             "write ? and the parameter name, e.g. ?api_key.", SettingKind.Text, "Authorization", MaxLength: 100),
         new(EmployeeApiDefaultSite, EmployeeApiGroup, "Default site for the import",
-            "The GRSMS site given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = such people are skipped.",
+            "The GRSMS site given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = they go to a site \"Site not set (Data Hub)\" " +
+            "when Modules in use → \"Employee imports create missing departments and sites\" is on (created once), otherwise they are skipped.",
             SettingKind.Text, MaxLength: 150),
         new(EmployeeApiNewDepartmentDivision, EmployeeApiGroup, "Division for departments the import creates",
             "The GRSMS division a new department is put in when an import creates it (Modules in use → \"Employee imports create missing departments\"). " +

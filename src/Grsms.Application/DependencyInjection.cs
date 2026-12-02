@@ -106,6 +106,7 @@ public static class DependencyInjection
         services.AddScoped<Employees.SeparationService>(); // Phase 33 (docs/44): resignations, retirements, ends of contract, dismissals, redundancies, deaths
         services.AddScoped<Leave.LeaveService>(); // Phase 30 (docs/45): leave requests, approvals, balances, calendar
         services.AddScoped<Leave.LeaveSetupService>();
+        services.AddScoped<Leave.LeaveEntitlements>(); // trust pass (docs/46 §3.3): annual days pro rata when the grade changes
 
         // Phase 10: reminders and surveys (notifications themselves are stored by Infrastructure)
         services.AddScoped<Notifications.ReminderService>();

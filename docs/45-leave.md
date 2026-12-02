@@ -62,6 +62,7 @@ Applied ─► 1. Line manager ─► 2. HR ─► Approved
 ```
 
 * **Stage 1** is the employee's **line manager** or, when none is set, the **Head of their department**. It is skipped when there is neither, or when the employee is the Head.
+* **A waiting request follows the employee's current approver** (2 Dec 2026, [46](46-trust-pass.md)). If the employee gets a new line manager or Head while stage 1 waits, or the approver's account is switched off, the request moves within the hour to the person who would approve a new request. If there is nobody, it moves on to HR. The history shows each move as "GRSMS".
 * **Stage 2** is HR: anyone with *Manage leave* (HR Administrators and HR Managers).
 * Nobody approves their own leave, or both stages of the same request.
 * Approvers see a request under *My tasks* and on the **Leave** page (*Waiting for me*). The request page warns when colleagues in the same department, or the person named to cover, are away at the same time.
@@ -79,6 +80,7 @@ Applied ─► 1. Line manager ─► 2. HR ─► Approved
 * **Balances:** everyone's balance of a type for a year, with **Download CSV**.
   * **Adjust** adds or takes away days, with a reason, e.g. opening balances for staff hired before GRSMS. Adjustments are shown with who made them and when.
   * Balance rows open when first needed: the entitlement (grade or type), plus up to the type's carry-forward limit of what was left the year before. **Nothing carries over from years before GRSMS**; enter those as adjustments.
+  * **A grade change during the year counts pro rata** (2 Dec 2026, [46](46-trust-pass.md)). It applies to annual leave, or any type with days by grade. The days before the change count at the old grade and the rest of the year at the new one, by calendar days, rounded to the nearest half day. Example: from 20 to 26 days on 1 July gives 23 days that year. A balance already open is adjusted when the movement takes effect or HR changes the job details, and the balance shows a note. Someone who joins during the year still gets the full year's days.
 * **Who's away:** a month view of approved and waiting leave, by department. Line managers and Heads of Department see their own people.
 
 ## Payroll

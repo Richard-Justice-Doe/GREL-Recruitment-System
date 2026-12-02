@@ -16,7 +16,7 @@ namespace Grsms.Application.Common;
 ///     plus their own home department.
 ///   * Everyone always sees records they created themselves (checked by each module).
 /// </summary>
-public class AccessScope(ICurrentUserService me, IRepository<Department> departments, IUserDirectory users)
+public class AccessScope(ICurrentUserService me, IRepository<Department> departments)
 {
     /// <summary>True when the current user sees every department's records (permission "data.all-departments").</summary>
     public bool SeesAllDepartments => me.HasPermission(Permissions.SeeAllDepartments);
@@ -28,14 +28,15 @@ public class AccessScope(ICurrentUserService me, IRepository<Department> departm
     /// <summary>True when the current user holds <paramref name="permission"/> (see Domain/Security/Permissions.cs).</summary>
     public bool Holds(string permission) => me.HasPermission(permission);
 
-    /// <summary>Departments the current user heads (empty if they are not a Head of Department).</summary>
+    /// <summary>
+    /// Departments the current user heads: those that name them as Head (empty if they do not hold the Head of Department role).
+    /// Trust pass (1 Dec 2026, docs/46 §3.4, GREL's decision): the user's home department no longer counts by itself, so a Head
+    /// who has been replaced on their department keeps no Head rights over it. Every Head must be named on their department.
+    /// </summary>
     public async Task<HashSet<int>> HodDepartmentIdsAsync(CancellationToken ct = default)
     {
         if (!me.IsInRole(Roles.HeadOfDepartment)) return [];
-
-        var ids = (await departments.ListAsync(d => d.HeadOfDepartmentUserId == UserId, ct)).Select(d => d.Id).ToHashSet();
-        if (await users.GetDepartmentIdAsync(UserId, ct) is int home) ids.Add(home);
-        return ids;
+        return (await departments.ListAsync(d => d.HeadOfDepartmentUserId == UserId, ct)).Select(d => d.Id).ToHashSet();
     }
 
     /// <summary>The current user's visibility, for queries.</summary>

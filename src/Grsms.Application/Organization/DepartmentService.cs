@@ -58,6 +58,9 @@ public class DepartmentService(
         var hodNames = await users.GetDisplayNamesAsync(
             all.Select(d => d.HeadOfDepartmentUserId).OfType<string>(), ct);
         var divisionNames = await DivisionNamesAsync(ct);
+        var inactiveHeads = new HashSet<string>();
+        foreach (var hod in all.Select(d => d.HeadOfDepartmentUserId).OfType<string>().Distinct())
+            if (!await users.IsActiveStaffAsync(hod, ct)) inactiveHeads.Add(hod);
 
         return all
             .OrderBy(d => d.Name)
@@ -68,7 +71,8 @@ public class DepartmentService(
                 divisionNames.GetValueOrDefault(d.DivisionId, "?"),
                 d.HeadOfDepartmentUserId is null ? null : hodNames.GetValueOrDefault(d.HeadOfDepartmentUserId),
                 unitCounts.GetValueOrDefault(d.Id),
-                d.IsActive))
+                d.IsActive,
+                d.HeadOfDepartmentUserId is { } h && inactiveHeads.Contains(h)))
             .ToList();
     }
 

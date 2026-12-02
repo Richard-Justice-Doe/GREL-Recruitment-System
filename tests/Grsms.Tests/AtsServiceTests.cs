@@ -52,6 +52,13 @@ public class AtsServiceTests : IAsyncLifetime
         _hod = await _db.CreateUserAsync("hod@grel.test", Apm, Roles.HeadOfDepartment);
         _ro = await _db.CreateUserAsync("ro@grel.test", 1, Roles.RecruitmentOfficer);
         _hrm = await _db.CreateUserAsync("hrm@grel.test", 1, Roles.HrManager);
+        // docs/46 §3.4: Head rights come only from being named Head of the department.
+        await Scoped(async sp =>
+        {
+            var db = sp.GetRequiredService<ApplicationDbContext>();
+            (await db.Departments.FindAsync(Apm))!.HeadOfDepartmentUserId = _hod;
+            return await db.SaveChangesAsync();
+        });
     }
 
     public Task DisposeAsync()

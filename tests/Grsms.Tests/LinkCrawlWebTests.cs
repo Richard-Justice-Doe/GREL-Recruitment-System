@@ -47,6 +47,8 @@ public class LinkCrawlWebTests(GrsmsWebFactory factory, ITestOutputHelper output
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         if (db.RecruitmentRequests.Any(r => r.RequestNumber == "RR-LC-1")) return;
+        // docs/46 §3.4: Head rights come only from being named Head of the department.
+        (await db.Departments.FindAsync(31))!.HeadOfDepartmentUserId = hod;
         var awaiting = new RecruitmentRequest
         {
             RequestNumber = "RR-LC-1", DivisionId = 2, DepartmentId = 31, SiteId = 2, PositionTitle = "Field Officer", NumberOfPositions = 1,

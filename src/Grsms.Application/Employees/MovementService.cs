@@ -51,7 +51,8 @@ public class MovementService(
     IAppLinks links,
     PersonnelFileService personnelFiles,
     Settings.ISettingsStore settings,
-    ILogger<MovementService> logger)
+    ILogger<MovementService> logger,
+    Leave.LeaveEntitlements leaveDays)
 {
     private const string ConflictMessage = "Someone else updated this movement at the same moment. Please reload the page and try again.";
     private const string LetterSource = "MovementLetter";
@@ -464,19 +465,26 @@ public class MovementService(
     /// and reminds HR and the Head of Department <see cref="MovementWorkflow.ActingEndReminderDays"/> days before one ends.
     /// Each movement is saved on its own, so one problem never stops the others.
     /// </summary>
-    public async Task<MovementRunResult> RunDailyAsync(DateOnly today, CancellationToken ct = default)
+    public async Task<MovementRunResult> RunDailyAsync(DateOnly today, CancellationToken ct = default, bool remind = true)
     {
         int effected = 0, ended = 0, reminded = 0;
-        foreach (var m in await movements.ListAsync(m => m.Status == MovementStatus.Approved && m.EffectiveDate <= today, ct))
+        // Trust pass (1 Dec 2026, docs/46): each movement is loaded again inside the loop. A save conflict clears the database
+        // context, so a movement loaded before it would be detached: its new status would be lost while the employee's job change
+        // was saved, and the next run would add the same job history line again.
+        foreach (var id in (await movements.ListAsync(m => m.Status == MovementStatus.Approved && m.EffectiveDate <= today, ct)).Select(m => m.Id).ToList())
         {
+            if (await movements.GetByIdAsync(id, ct) is not { Status: MovementStatus.Approved } m) continue;
             var r = await EffectAsync(m, today, null, "System", ct);
-            if (r.Succeeded && (await SaveAsync(ct)).Succeeded) effected++;
-            else logger.LogWarning("Movement {Number} could not be put into effect: {Errors}", m.Number, string.Join(" ", r.Errors));
+            var saved = r.Succeeded ? await SaveAsync(ct) : r;
+            if (saved.Succeeded) effected++;
+            else logger.LogWarning("Movement {Number} could not be put into effect: {Errors}", m.Number, string.Join(" ", saved.Errors));
         }
 
-        var acting = await movements.ListAsync(m => m.Status == MovementStatus.Effected && m.Type == MovementType.ActingAppointment && m.EndDate != null, ct);
-        foreach (var m in acting.Where(m => m.EndDate < today))
+        var actingIds = (await movements.ListAsync(m => m.Status == MovementStatus.Effected && m.Type == MovementType.ActingAppointment && m.EndDate < today, ct))
+            .Select(m => m.Id).ToList();
+        foreach (var id in actingIds)
         {
+            if (await movements.GetByIdAsync(id, ct) is not { Status: MovementStatus.Effected } m) continue;
             var r = await EndActingAsync(m, ct);
             if (r.Succeeded && (await SaveAsync(ct)).Succeeded)
             {
@@ -488,6 +496,9 @@ public class MovementService(
             else logger.LogWarning("The acting appointment {Number} could not be ended: {Errors}", m.Number, string.Join(" ", r.Errors));
         }
 
+        await MoveOnFromInactiveHodsAsync(ct);
+        if (!remind) return new MovementRunResult(effected, ended, reminded);
+        var acting = await movements.ListAsync(m => m.Status == MovementStatus.Effected && m.Type == MovementType.ActingAppointment && m.EndDate != null, ct);
         foreach (var m in acting.Where(m => m.EndDate >= today && m.EndDate <= today.AddDays(MovementWorkflow.ActingEndReminderDays)))
         {
             if (!await notifications.ClaimReminderAsync($"acting-end:{m.Id}:{m.EndDate:yyyyMMdd}", ct)) continue;
@@ -500,6 +511,31 @@ public class MovementService(
             reminded++;
         }
         return new MovementRunResult(effected, ended, reminded);
+    }
+
+    /// <summary>
+    /// Trust pass (1 Dec 2026, docs/46): movements waiting for a Head of Department whose account is no longer active (switched off
+    /// on the Users page, or left) move on to HR, each saved on its own. Returns how many.
+    /// </summary>
+    public async Task<int> MoveOnFromInactiveHodsAsync(CancellationToken ct = default)
+    {
+        var moved = 0;
+        var waiting = await movements.ListAsync(m => m.Status == MovementStatus.HodApproval && m.HodUserId != null, ct);
+        foreach (var hod in waiting.Select(m => m.HodUserId!).Distinct().ToList())
+        {
+            if (await users.IsActiveStaffAsync(hod, ct)) continue;
+            foreach (var id in waiting.Where(m => m.HodUserId == hod).Select(m => m.Id).ToList())
+            {
+                if (await movements.GetByIdAsync(id, ct) is not { Status: MovementStatus.HodApproval } m) continue;
+                m.RecordStep(MovementAction.Reassigned, MovementStatus.HrApproval, null, "GRSMS",
+                    "The Head of Department's account is no longer active, so the movement moved on to HR.", DateTime.UtcNow);
+                if (!(await SaveAsync(ct)).Succeeded) continue;
+                await TellApproverAsync(m, ct);
+                moved++;
+            }
+        }
+        if (moved > 0) logger.LogInformation("Movements: {Moved} moved on to HR (Head of Department no longer active)", moved);
+        return moved;
     }
 
     /// <summary>
@@ -570,6 +606,7 @@ public class MovementService(
             if (from < open.EffectiveFrom) from = open.EffectiveFrom; // the job changed again after the movement was raised
             open.EffectiveTo = from > open.EffectiveFrom ? from.AddDays(-1) : open.EffectiveFrom;
         }
+        await leaveDays.OnGradeChangedAsync(e.Id, e.GradeId, grade, from, actorId is null ? "GRSMS" : scope.UserName, ct); // docs/46 §3.3: pro rata
         (e.PositionTitle, e.DepartmentId, e.SiteId, e.GradeId, e.ReportsToUserId, e.EmploymentType, e.ContractEndDate) =
             (position, dept, site, grade, boss, type, contractEnd);
         e.Version = Guid.NewGuid();

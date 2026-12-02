@@ -192,6 +192,106 @@ public class LeaveServiceTests : OnboardingTestBase
     }
 
     [Fact]
+    public async Task A_waiting_request_follows_the_employees_current_approver_and_goes_to_HR_when_there_is_none()
+    {
+        // Trust pass (1 Dec 2026, docs/46 T1 and §3.2, GREL's decision).
+        await SetUpAsync();
+        AsEsi();
+        var id = await ApplyAsync(Form(Annual, Monday, Monday.AddDays(1)));
+        Assert.Equal(_boss, (await RequestAsync(id)).ManagerUserId);
+        Assert.Equal(0, await RunLeave(s => s.RefreshManagersAsync())); // nothing changed: nothing moves
+
+        // 1. Esi gets a new line manager: the waiting request follows.
+        var newBoss = await _db.CreateUserAsync("newboss@grel.test", Apm, Roles.Employee);
+        await Db(async db => { (await db.Employees.FindAsync(_esiId))!.ReportsToUserId = newBoss; return await db.SaveChangesAsync(); });
+        await RunLeave(s => s.RunDailyAsync(Today, remind: false));
+        Assert.Equal((LeaveStatus.ManagerApproval, newBoss), ((await RequestAsync(id)).Status, (await RequestAsync(id)).ManagerUserId));
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: newboss@grel.test") && m.Contains("Leave to approve"));
+        As(_boss, Roles.Employee);
+        Assert.False((await RunLeave(s => s.ApproveAsync(id, null))).Succeeded); // the old boss no longer decides
+
+        // 2. The new boss's account is switched off: the Head of Department decides, as for a new request.
+        async Task SwitchOffAsync(string userId)
+        {
+            using var scope = _db.NewScope();
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Grsms.Infrastructure.Identity.ApplicationUser>>();
+            var u = (await users.FindByIdAsync(userId))!;
+            u.IsActive = false;
+            await users.UpdateAsync(u);
+        }
+        await SwitchOffAsync(newBoss);
+        await RunLeave(s => s.RunDailyAsync(Today, remind: false));
+        Assert.Equal((LeaveStatus.ManagerApproval, _hod), ((await RequestAsync(id)).Status, (await RequestAsync(id)).ManagerUserId));
+
+        // 3. Nobody left to decide stage 1: HR.
+        await SwitchOffAsync(_hod);
+        await RunLeave(s => s.RunDailyAsync(Today, remind: false));
+        Assert.Equal(LeaveStatus.HrApproval, (await RequestAsync(id)).Status);
+        Assert.Equal(3, await Db(db => db.LeaveRequestActions.CountAsync(x => x.LeaveRequestId == id && x.Action == LeaveAction.Reassigned)));
+
+        AsHrManager();
+        Assert.Equal(id, Assert.Single(await RunLeave(s => s.MyWorkAsync())).Id);
+        Assert.True((await RunLeave(s => s.ApproveAsync(id, null))).Succeeded);
+        Assert.Equal(LeaveStatus.Approved, (await RequestAsync(id)).Status);
+    }
+
+    [Fact]
+    public void Annual_days_are_pro_rata_when_the_grade_changes_during_the_year()
+    {
+        // docs/46 §3.3 (GREL's decision). 2027 has 365 days: 1 Jan to 30 Jun = 181 days at 20, 1 Jul to 31 Dec = 184 days at 26.
+        Assert.Equal(23m, LeaveWorkflow.ProRata(2027, [(new DateOnly(2026, 3, 1), 20m), (new DateOnly(2027, 7, 1), 26m)])); // 23.02
+        Assert.Equal(20m, LeaveWorkflow.ProRata(2027, [(new DateOnly(2027, 5, 1), 20m)])); // joined in May: the full year, as before
+        Assert.Equal(26m, LeaveWorkflow.ProRata(2028, [(new DateOnly(2026, 3, 1), 20m), (new DateOnly(2027, 7, 1), 26m)])); // the next year
+        Assert.Equal(1m, LeaveWorkflow.ShareFrom(2027, new DateOnly(2026, 12, 1)));
+        Assert.Equal(0m, LeaveWorkflow.ShareFrom(2027, new DateOnly(2028, 1, 1)));
+    }
+
+    [Fact]
+    public async Task A_grade_change_gives_the_new_grades_days_pro_rata_for_the_rest_of_the_year()
+    {
+        // docs/46 §3.3: Esi (G5, 20 days) moves to G6 (26 days) on 1 July of the leave year.
+        await SetUpAsync();
+        var g6 = await Db(async db =>
+        {
+            var g = new Grade { Code = "G6", Name = "Principal Officer", SortOrder = 6 };
+            db.Grades.Add(g);
+            await db.SaveChangesAsync();
+            db.LeaveGradeEntitlements.Add(new LeaveGradeEntitlement { LeaveTypeId = Annual, GradeId = g.Id, Days = 26 });
+            await db.SaveChangesAsync();
+            return g.Id;
+        });
+        var july = new DateOnly(Year, 7, 1);
+        var share = LeaveWorkflow.ShareFrom(Year, july);
+        var expected = 20 + LeaveWorkflow.HalfDays(6 * share);
+
+        // A balance already open when the grade changes is adjusted, with a note.
+        Assert.Equal(20, await AnnualLeftAsync());
+        using (var scope = _db.NewScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<LeaveEntitlements>().OnGradeChangedAsync(_esiId, _g5, g6, july, "HR Manager");
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Common.Interfaces.IUnitOfWork>().SaveChangesAsync();
+        }
+        Assert.Equal(expected, await AnnualLeftAsync());
+        Assert.Contains("pro rata", (await Db(db => db.LeaveBalances.SingleAsync(b => b.EmployeeId == _esiId && b.LeaveTypeId == Annual && b.Year == Year))).AdjustmentNote);
+
+        // A balance opened after the change is worked out from the job history the same way.
+        await Db(async db =>
+        {
+            db.EmployeeAssignments.AddRange(
+                new EmployeeAssignment { EmployeeId = _esiId, EffectiveFrom = Today.AddYears(-3), EffectiveTo = july.AddDays(-1), PositionTitle = "Officer", DepartmentId = Apm, SiteId = 2, GradeId = _g5, Source = AssignmentSource.Registration },
+                new EmployeeAssignment { EmployeeId = _esiId, EffectiveFrom = july, PositionTitle = "Officer", DepartmentId = Apm, SiteId = 2, GradeId = g6, Source = AssignmentSource.Update });
+            return await db.SaveChangesAsync();
+        });
+        using (var scope = _db.NewScope())
+        {
+            var t = await Db(db => db.LeaveTypes.SingleAsync(x => x.Id == Annual));
+            var e = await Db(db => db.Employees.SingleAsync(x => x.Id == _esiId));
+            Assert.Equal(expected, await scope.ServiceProvider.GetRequiredService<LeaveEntitlements>().EntitledAsync(t, e, Year));
+            Assert.Equal(26, await scope.ServiceProvider.GetRequiredService<LeaveEntitlements>().EntitledAsync(t, e, Year + 1));
+        }
+    }
+
+    [Fact]
     public async Task HR_records_leave_approved_at_once_recalls_running_leave_and_nothing_shows_while_Leave_is_off()
     {
         await SetUpAsync();

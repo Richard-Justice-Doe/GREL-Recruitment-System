@@ -4,6 +4,50 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 2 December 2026: Four process rules decided by GREL
+
+**What changed** ([46](46-trust-pass.md) §3):
+1. **A failed background check after the offer** (sent or accepted) is emailed to the HR Managers and the Head of Department. Nothing is stopped automatically.
+2. **A waiting leave request follows the employee's current approver:** new line manager, new Head, or nobody (then HR). A line manager who leaves through a separation no longer sends their waiting leave straight to HR; it goes to the Head first, as a new request would.
+3. **Annual leave days are pro rata when the grade changes** during the year, to the nearest half day. Open balances are adjusted when the change takes effect, with a note.
+4. **Head of Department rights come only from being named Head** of a department, no longer from the home department as well. **Check every Head is named on their department before go-live.**
+
+**Files:** `HiringService.CompleteCheckAsync`; `LeaveService.RefreshManagersAsync` (replaces `MoveOnFromInactiveManagersAsync`); new `LeaveEntitlements`, `LeaveWorkflow.ProRata/ShareFrom/HalfDays`; `EmployeeService` and `MovementService` (call `OnGradeChangedAsync`); `SeparationService.CompleteAsync`; `AccessScope.HodDepartmentIdsAsync`; [45 Leave](45-leave.md) updated.
+
+**Checked:** new tests for each rule. Three older tests that relied on a home department making someone Head now name the Head on the department. No database change.
+
+---
+
+## 1 December 2026: Trust and verification pass (part 2)
+
+**What changed:** the older recruitment flows were checked for work left waiting when someone has gone ([46](46-trust-pass.md) T5, T6).
+* **A Head who leaves:** when the separation completes, the HR Managers are asked to name a new Head of Department. The Departments list shows **Account off** next to a Head who can no longer sign in.
+* **No emails to people who have left:** workflow emails to a named person go only to active accounts, as emails to a role already did.
+
+**Files:** `SeparationService.CompleteAsync`, `DepartmentService.GetAllAsync`, `DepartmentListItemDto.HeadIsInactive`, `Departments/Index.cshtml`, `UserDirectory.GetContactAsync`, `IUserDirectory`.
+
+**Checked:** new tests (Head leaves: HR is emailed and the list shows it; no email to a switched-off account); the full suite passes. No database change.
+
+**Open:** a fourth question for GREL: former Heads keep Head rights over their home department (docs/46 §3.4).
+
+---
+
+## 1 December 2026: Trust and verification pass (part 1)
+
+**What changed:** a review of the newest modules before go-live for about 500 users. The full findings are in [46 Trust and verification pass](46-trust-pass.md).
+* **Nothing waits for an inactive approver.** A leave request waiting for a line manager, or a movement or separation waiting for a Head of Department, moves on to HR when that person's account has been switched off. It happens on the hourly job's next run, and the history shows "GRSMS".
+* **No repeated job-history lines.** The hourly job loads each movement and separation again before acting on it, so a save clash can no longer make it add the same line every hour.
+* **Checks can be finished after acceptance.** The outcome of a pending background check can still be recorded once the offer is accepted.
+* **No emails at night.** Leave reminders, approver chasers and acting-appointment reminders wait for the morning hour.
+
+**Files:** `LeaveService` (`MoveOnFromInactiveManagersAsync`; `RunDailyAsync` with `remind`), `MovementService` (`MoveOnFromInactiveHodsAsync`; loop reloads; `remind`), `SeparationService` (`MoveOnFromInactiveHodsAsync`; loop reloads), `ScheduledJobsWorker` (the morning flag), `HiringDtos`/`HiringService` (`CanCompleteChecks`), `Hiring/Case.cshtml`, `ModuleSwitchWebTests` (Background checks is on by default).
+
+**Checked:** new tests for each module's approver-switched-off case and for finishing a check after acceptance; the full suite passes. No database change.
+
+**Open:** three process questions for GREL (docs/46 §3), and the older recruitment flows and slow pages (docs/46 §4).
+
+---
+
 ## 1 December 2026: Offers while checks are pending; Background checks switch; more automatic stages
 
 **What changed (user's request):**

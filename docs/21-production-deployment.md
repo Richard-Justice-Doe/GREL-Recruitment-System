@@ -201,7 +201,7 @@ The `clamav` container scans every uploaded file (CVs, certificates, new-hire do
 
 **Data**
 - [ ] Departments, divisions, sites and department codes confirmed with GREL; every department has a Head (IT included)
-- [ ] Staff accounts and roles created; each HOD's home department set
+- [ ] Staff accounts and roles created; each Head of Department named as Head on their department (Administration → Departments: since 2 Dec 2026 this alone gives Head rights; docs/46 §3.4)
 
 **Operations**
 - [ ] First nightly backup present in `deploy/backups`; copied off the server; one **test restore** done

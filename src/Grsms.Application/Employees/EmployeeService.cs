@@ -43,7 +43,8 @@ public class EmployeeService(
     IRepository<OnboardingActionEntry> onboardingSteps,
     IRepository<ProbationActionEntry> probationSteps,
     EmployeePhotoService photos,
-    ProfileCompletionService completion)
+    ProfileCompletionService completion,
+    Leave.LeaveEntitlements leaveDays)
 {
     private const string ConflictMessage = "Someone else updated this employee at the same moment. Please reload the page and try again.";
     public const int MaxImportRows = 2000;
@@ -408,6 +409,7 @@ public class EmployeeService(
         }
         var effective = form.EffectiveFrom!.Value;
         if (open is not null) open.EffectiveTo = effective > open.EffectiveFrom ? effective.AddDays(-1) : open.EffectiveFrom;
+        await leaveDays.OnGradeChangedAsync(e.Id, e.GradeId, form.GradeId, effective, scope.UserName, ct); // docs/46 §3.3: annual days pro rata
         (e.PositionTitle, e.DepartmentId, e.SiteId, e.GradeId, e.ReportsToUserId, e.EmploymentType, e.ContractEndDate) =
             (form.PositionTitle, form.DepartmentId!.Value, form.SiteId!.Value, form.GradeId, form.ReportsToUserId, form.EmploymentType, form.ContractEndDate);
         e.Version = Guid.NewGuid();

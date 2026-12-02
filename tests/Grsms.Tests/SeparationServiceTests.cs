@@ -237,10 +237,112 @@ public class SeparationServiceTests : OnboardingTestBase
         await ApproveAsync(id);
         Assert.Equal(SeparationStatus.Completed, (await SeparationAsync(id)).Status);
 
-        var leaves = await Db(db => db.LeaveRequests.ToDictionaryAsync(l => l.Id, l => l.Status));
-        Assert.Equal(Grsms.Domain.Leave.LeaveStatus.HrApproval, leaves[waiting]); // Kofi's leave no longer waits for Ama
-        Assert.Equal(Grsms.Domain.Leave.LeaveStatus.Cancelled, leaves[ownLater]); // Ama's leave after her last day
+        // docs/46 §3.2: the leave job's next run moves Kofi's waiting leave to his current approver, the Head of APM.
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Leave.LeaveService>().RunDailyAsync(Today, remind: false);
+        var leaves = await Db(db => db.LeaveRequests.ToDictionaryAsync(l => l.Id, l => (l.Status, l.ManagerUserId)));
+        Assert.Equal((Grsms.Domain.Leave.LeaveStatus.ManagerApproval, _hod), leaves[waiting]); // Kofi's leave no longer waits for Ama
+        Assert.Equal(Grsms.Domain.Leave.LeaveStatus.Cancelled, leaves[ownLater].Status); // Ama's leave after her last day
         Assert.Equal(MovementStatus.HrApproval, (await Db(db => db.EmployeeMovements.SingleAsync(m => m.Id == movement))).Status);
+    }
+
+    [Fact]
+    public async Task When_a_heads_account_is_switched_off_their_waiting_movements_and_separations_move_to_HR()
+    {
+        // Trust pass (1 Dec 2026, docs/46): no separation recorded; the account is simply switched off on the Users page.
+        await SetUpAsync();
+        var kofi = await _db.CreateUserAsync("kofi@grel.test", Apm, Roles.Employee);
+        var (sepId, movId) = await Db(async db =>
+        {
+            var k = new Employee
+            {
+                EmployeeNumber = "GREL-S2", UserId = kofi, PositionTitle = "Assistant", DepartmentId = Apm, SiteId = 2,
+                EmploymentType = EmploymentType.Permanent, HireDate = Today.AddYears(-1), Status = EmployeeStatus.Active, StatusChangedAt = DateTime.UtcNow
+            };
+            db.Employees.Add(k);
+            await db.SaveChangesAsync();
+            var s = new Separation
+            {
+                Number = "SEP-W", EmployeeId = k.Id, EmployeeUserId = kofi, EmployeeName = "Kofi", EmployeeNumber = "GREL-S2", PositionTitle = "Assistant",
+                DepartmentId = Apm, Type = SeparationType.Resignation, ResignationReason = ResignationReason.FurtherStudies, NoticeDate = Today,
+                LastWorkingDay = Today.AddDays(30), Reason = "Leaving for further studies.", Status = SeparationStatus.HodApproval, HodUserId = _ama,
+                RaisedByUserId = kofi, StatusChangedAt = DateTime.UtcNow
+            };
+            var m = new EmployeeMovement
+            {
+                Number = "MOV-W", EmployeeId = k.Id, EmployeeUserId = kofi, EmployeeName = "Kofi", EmployeeNumber = "GREL-S2", Type = MovementType.Promotion,
+                DepartmentId = Apm, FromPositionTitle = "Assistant", ToPositionTitle = "Officer", FromDepartmentId = Apm, ToDepartmentId = Apm, FromSiteId = 2, ToSiteId = 2,
+                EffectiveDate = Today.AddDays(30), Reason = "Promotion after review.", Status = MovementStatus.HodApproval, HodUserId = _ama, RaisedByUserId = _hod,
+                StatusChangedAt = DateTime.UtcNow
+            };
+            db.AddRange(s, m);
+            await db.SaveChangesAsync();
+            return (s.Id, m.Id);
+        });
+        await RunSep(s => s.RunDailyAsync(Today)); // Ama is still active: nothing moves
+        Assert.Equal(SeparationStatus.HodApproval, (await SeparationAsync(sepId)).Status);
+
+        using (var scope = _db.NewScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var ama = (await users.FindByIdAsync(_ama))!;
+            ama.IsActive = false;
+            await users.UpdateAsync(ama);
+        }
+        await RunSep(s => s.RunDailyAsync(Today));
+        using (var scope = _db.NewScope()) await scope.ServiceProvider.GetRequiredService<MovementService>().RunDailyAsync(Today, remind: false);
+        Assert.Equal(SeparationStatus.HrApproval, (await SeparationAsync(sepId)).Status);
+        Assert.Equal(MovementStatus.HrApproval, (await Db(db => db.EmployeeMovements.SingleAsync(m => m.Id == movId))).Status);
+        Assert.True(await Db(db => db.SeparationActions.AnyAsync(x => x.SeparationId == sepId && x.Action == SeparationAction.Reassigned)));
+
+        // docs/46 T6: a switched-off account receives no more workflow emails.
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<Grsms.Application.Common.WorkflowMailer>()
+                .ToUserAsync(_ama, "Sent after the account was switched off", "<p>Test</p>", "/", "Open");
+        Assert.DoesNotContain(_db.SentEmails(), m => m.Contains("Sent after the account was switched off"));
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: hrm@grel.test") && m.Contains("needs your approval")); // HR is asked instead
+    }
+
+    [Fact]
+    public async Task When_a_head_leaves_HR_is_asked_to_name_a_new_head_and_the_department_list_shows_it()
+    {
+        // Trust pass (1 Dec 2026, docs/46 T5).
+        await SetUpAsync();
+        await Db(async db =>
+        {
+            db.Departments.Add(new Grsms.Domain.Organization.Department
+            {
+                Name = "Quality Lab", Code = "QLAB", DivisionId = (await db.Departments.FindAsync(Apm))!.DivisionId, HeadOfDepartmentUserId = _ama
+            });
+            return await db.SaveChangesAsync();
+        });
+        AsHrManager();
+        var id = await RaiseAsync(new SeparationForm
+        {
+            EmployeeId = _amaId, Type = SeparationType.Retirement, NoticeDate = Today.AddDays(-30), LastWorkingDay = Today.AddDays(-1), Reason = "Retires at 60 this month."
+        });
+        AsMd();
+        await ApproveAsync(id);
+        Assert.Equal(SeparationStatus.Completed, (await SeparationAsync(id)).Status);
+        Assert.Contains(_db.SentEmails(), m => m.Contains("To: hrm@grel.test") && m.Contains("Subject: Name a new Head of Department"));
+
+        using var scope = _db.NewScope();
+        var list = await scope.ServiceProvider.GetRequiredService<Grsms.Application.Organization.IDepartmentService>().GetAllAsync();
+        Assert.True(list.Single(d => d.Code == "QLAB").HeadIsInactive);
+        Assert.False(list.Single(d => d.Id == Apm).HeadIsInactive);
+    }
+
+    [Fact]
+    public async Task Head_rights_come_only_from_being_named_head_of_the_department()
+    {
+        // docs/46 §3.4 (GREL's decision): a former Head, still with the role and with APM as home department, has no Head rights there.
+        var former = await _db.CreateUserAsync("former.hod@grel.test", Apm, Roles.HeadOfDepartment);
+        As(former, Roles.HeadOfDepartment);
+        using (var scope = _db.NewScope())
+            Assert.Empty(await scope.ServiceProvider.GetRequiredService<Grsms.Application.Common.AccessScope>().HodDepartmentIdsAsync());
+        AsHod();
+        using (var scope = _db.NewScope())
+            Assert.Contains(Apm, await scope.ServiceProvider.GetRequiredService<Grsms.Application.Common.AccessScope>().HodDepartmentIdsAsync());
     }
 
     [Fact]

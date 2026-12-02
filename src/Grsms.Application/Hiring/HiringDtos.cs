@@ -50,6 +50,12 @@ public record HiringCaseDto
 
     public bool CanRecordChecks { get; init; }
 
+    /// <summary>
+    /// Trust pass (1 Dec 2026, docs/46): the outcome of a pending check can still be recorded after the offer is accepted (an offer
+    /// may go out while checks are pending). New checks are added only before then (<see cref="CanRecordChecks"/>).
+    /// </summary>
+    public bool CanCompleteChecks { get; init; }
+
     /// <summary>1 Dec 2026: Modules in use → "Background checks". Off = the Background checks tab is hidden.</summary>
     public bool ChecksOn { get; init; }
 

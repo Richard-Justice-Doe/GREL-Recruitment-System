@@ -413,7 +413,7 @@ else if (acceptedOffer && ViewBag.OnboardingId is int startedOnboarding)
                         </div>
                         <div class="text-body-secondary">@c.Subject</div>
                         @if (c.Notes is not null) { <div class="mt-1">@c.Notes</div> }
-                        @if (Model.CanRecordChecks && c.Status == CheckStatus.Pending)
+                        @if (Model.CanCompleteChecks && c.Status == CheckStatus.Pending)
                         {
                             <form asp-action="CompleteCheck" asp-route-id="@Model.ApplicationId" method="post" class="mt-2">
                                 <input type="hidden" name="checkId" value="@c.Id" />

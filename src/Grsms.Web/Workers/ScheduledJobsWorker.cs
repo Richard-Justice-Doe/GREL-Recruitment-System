@@ -35,6 +35,8 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
         while (!stoppingToken.IsCancellationRequested)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            // Reminders only from the morning (GMT), so nobody is messaged at night (also used by Movements and Leave below).
+            var morning = config.GetValue("Reminders:Enabled", true) && DateTime.UtcNow.Hour >= config.GetValue("Reminders:FromHourGmt", 7);
             try
             {
                 // A fresh scope per run = a fresh database context, like a separate web request.
@@ -76,7 +78,7 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
             {
                 // Phase 31 (docs/43): approved movements take effect on their date; acting appointments end; reminders before they do.
                 using var scope = scopes.CreateScope();
-                var moved = await scope.ServiceProvider.GetRequiredService<Application.Employees.MovementService>().RunDailyAsync(today, stoppingToken);
+                var moved = await scope.ServiceProvider.GetRequiredService<Application.Employees.MovementService>().RunDailyAsync(today, stoppingToken, remind: morning);
                 if (moved.Effected + moved.Ended + moved.Reminders > 0)
                     logger.LogInformation("Movements: {Effected} put into effect, {Ended} acting appointments ended, {Reminders} end reminders",
                         moved.Effected, moved.Ended, moved.Reminders);
@@ -102,7 +104,7 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
             {
                 // Phase 30 (docs/45): leave starting tomorrow; approvers chased after 3 days.
                 using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<Application.Leave.LeaveService>().RunDailyAsync(today, stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<Application.Leave.LeaveService>().RunDailyAsync(today, stoppingToken, remind: morning);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -141,7 +143,7 @@ public class ScheduledJobsWorker(IServiceScopeFactory scopes, IConfiguration con
 
             // Phase 10: reminders and survey invitations, only from the morning (GMT) so nobody is messaged at night;
             // each one is sent once, whatever the interval. Read notifications older than 6 months are removed.
-            if (config.GetValue("Reminders:Enabled", true) && DateTime.UtcNow.Hour >= config.GetValue("Reminders:FromHourGmt", 7))
+            if (morning)
             {
                 try
                 {

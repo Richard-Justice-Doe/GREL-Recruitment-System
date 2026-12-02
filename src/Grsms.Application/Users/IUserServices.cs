@@ -24,7 +24,10 @@ public interface IUserDirectory
     /// <summary>Name and email of every active user holding <paramref name="role"/> (for notification emails).</summary>
     Task<IReadOnlyList<UserContact>> GetContactsInRoleAsync(string role, CancellationToken ct = default);
 
-    /// <summary>Name and email of one user, or null if not found.</summary>
+    /// <summary>
+    /// Name and email of one ACTIVE user, or null if not found or switched off (trust pass, 1 Dec 2026, docs/46 T6: someone who has
+    /// left, or whose account is off, receives no more workflow emails, as <see cref="GetContactsInRoleAsync"/> already did).
+    /// </summary>
     Task<UserContact?> GetContactAsync(string userId, CancellationToken ct = default);
 
     /// <summary>The user's home department (Users.DepartmentId), or null.</summary>

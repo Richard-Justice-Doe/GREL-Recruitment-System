@@ -36,7 +36,8 @@ public class LeaveService(
     IRepository<LeaveRequestAction> steps,
     IRepository<LeaveType> types,
     IRepository<LeaveBalance> balances,
-    IRepository<LeaveGradeEntitlement> gradeDays,
+    LeaveEntitlements entitlements,
+    IRepository<EmployeeAssignment> assignments,
     IRepository<PublicHoliday> holidays,
     IRepository<Employee> employees,
     IRepository<Department> departments,
@@ -142,14 +143,11 @@ public class LeaveService(
 
     // ===================================================================== Balances
 
-    /// <summary>The days a type gives this employee per year: by grade for annual leave (when set for the grade), else the type's days.</summary>
-    private async Task<decimal> EntitlementAsync(LeaveType t, Employee e, CancellationToken ct)
-    {
-        if (t.DaysByGrade && e.GradeId is { } g &&
-            (await gradeDays.ListAsync(x => x.LeaveTypeId == t.Id && x.GradeId == g, ct)).FirstOrDefault() is { } byGrade)
-            return byGrade.Days;
-        return t.DaysPerYear;
-    }
+    /// <summary>
+    /// The days a type gives this employee in a year: by grade for annual leave (when set for the grade), pro rata when the grade
+    /// changed during the year (docs/46 §3.3); else the type's days.
+    /// </summary>
+    private Task<decimal> EntitlementAsync(LeaveType t, Employee e, int year, CancellationToken ct) => entitlements.EntitledAsync(t, e, year, ct);
 
     /// <summary>
     /// The balance row of a year, created when first needed (saved at once): the entitlement, plus what was left of the year before
@@ -164,7 +162,7 @@ public class LeaveService(
             var used = await UsedAsync(e.Id, t.Id, year - 1, null, ct);
             carry = Math.Clamp(prev.Entitled + prev.CarriedForward + prev.Adjusted - used.Taken - used.Booked, 0, t.MaxCarryForwardDays);
         }
-        var row = new LeaveBalance { EmployeeId = e.Id, LeaveTypeId = t.Id, Year = year, Entitled = await EntitlementAsync(t, e, ct), CarriedForward = carry };
+        var row = new LeaveBalance { EmployeeId = e.Id, LeaveTypeId = t.Id, Year = year, Entitled = await EntitlementAsync(t, e, year, ct), CarriedForward = carry };
         balances.Add(row);
         var saved = await SaveAsync(ct);
         if (!saved.Succeeded) // someone else created it at the same moment
@@ -245,7 +243,11 @@ public class LeaveService(
             .Where(b => ids.Contains(b.EmployeeId)).ToLookup(b => (b.EmployeeId, b.Year));
         var reqs = (await requests.ListAsync(r => r.LeaveTypeId == t.Id && (r.StartDate.Year == year || r.StartDate.Year == year - 1), ct))
             .Where(r => ids.Contains(r.EmployeeId) && LeaveWorkflow.Counts(r.Status)).ToLookup(r => (r.EmployeeId, r.StartDate.Year));
-        var byGrade = t.DaysByGrade ? (await gradeDays.ListAsync(x => x.LeaveTypeId == t.Id, ct)).ToDictionary(x => x.GradeId, x => x.Days) : [];
+        var byGrade = await entitlements.GradeDaysAsync(t, ct);
+        var yearEnd = new DateOnly(year, 12, 31);
+        var history = t.DaysByGrade // the job history, for the pro-rata days (docs/46 §3.3)
+            ? (await assignments.ListAsync(a => a.EffectiveFrom <= yearEnd, ct)).Where(a => ids.Contains(a.EmployeeId)).ToLookup(a => a.EmployeeId)
+            : Enumerable.Empty<EmployeeAssignment>().ToLookup(a => a.EmployeeId);
         (decimal Taken, decimal Booked) Used(int employeeId, int y) =>
             (reqs[(employeeId, y)].Where(r => !LeaveWorkflow.IsPending(r.Status)).Sum(r => r.Days), reqs[(employeeId, y)].Where(r => LeaveWorkflow.IsPending(r.Status)).Sum(r => r.Days));
 
@@ -261,7 +263,7 @@ public class LeaveService(
                 var (taken, booked) = Used(e.Id, year - 1);
                 carry = Math.Clamp(prev.Entitled + prev.CarriedForward + prev.Adjusted - taken - booked, 0, t.MaxCarryForwardDays);
             }
-            var entitled = e.GradeId is { } gid && byGrade.TryGetValue(gid, out var d) ? d : t.DaysPerYear;
+            var entitled = LeaveEntitlements.Entitled(t, e, year, history[e.Id], byGrade);
             var row = new LeaveBalance { EmployeeId = e.Id, LeaveTypeId = t.Id, Year = year, Entitled = entitled, CarriedForward = carry };
             balances.Add(row);
             current[e.Id] = row;
@@ -623,11 +625,16 @@ public class LeaveService(
 
     /// <summary>
     /// The daily job: reminds the employee and their line manager the day before leave starts, and chases requests waiting
-    /// <see cref="NudgeAfterDays"/> days or more with their approver (once per stage).
+    /// <see cref="NudgeAfterDays"/> days or more with their approver (once per stage). Reminders only when <paramref name="remind"/>
+    /// (the worker passes false before the morning hour, so nobody is messaged at night).
+    /// Trust pass (1 Dec 2026, docs/46): every run, requests waiting for a line manager follow the employee's current approver
+    /// (<see cref="RefreshManagersAsync"/>), so nothing waits for someone who has left or no longer manages them.
     /// </summary>
-    public async Task<LeaveRunResult> RunDailyAsync(DateOnly today, CancellationToken ct = default)
+    public async Task<LeaveRunResult> RunDailyAsync(DateOnly today, CancellationToken ct = default, bool remind = true)
     {
         if (!IsOn) return new(0, 0);
+        await RefreshManagersAsync(ct);
+        if (!remind) return new(0, 0);
         int reminded = 0, nudged = 0;
         var tomorrow = today.AddDays(1);
         foreach (var r in await requests.ListAsync(r => r.Status == LeaveStatus.Approved && r.StartDate == tomorrow, ct))
@@ -642,12 +649,47 @@ public class LeaveService(
         var limit = DateTime.UtcNow.AddDays(-NudgeAfterDays);
         foreach (var r in await requests.ListAsync(r => (r.Status == LeaveStatus.ManagerApproval || r.Status == LeaveStatus.HrApproval) && r.StatusChangedAt <= limit, ct))
         {
-            if (!await notifications.ClaimReminderAsync($"leave-nudge:{r.Id}:{r.Status}", ct)) continue;
+            if (!await notifications.ClaimReminderAsync($"leave-nudge:{r.Id}:{r.Status}:{r.ManagerUserId}", ct)) continue;
             if (await types.GetByIdAsync(r.LeaveTypeId, ct) is { } t) await TellApproverAsync(r, t, ct);
             nudged++;
         }
         if (reminded + nudged > 0) logger.LogInformation("Leave: {Reminded} start reminders, {Nudged} approvers chased", reminded, nudged);
         return new(reminded, nudged);
+    }
+
+    /// <summary>
+    /// Requests waiting for a line manager follow the employee's CURRENT approver (each saved on its own). Returns how many moved.
+    /// Trust pass (1 Dec 2026, docs/46 T1 and §3.2, GREL's decision): when the employee now reports to someone else (new line
+    /// manager, transfer, new Head of Department) the request goes to that person; when the approver's account is switched off
+    /// it goes to the Head of Department, as a new request would; when there is nobody, it moves on to HR.
+    /// </summary>
+    public async Task<int> RefreshManagersAsync(CancellationToken ct = default)
+    {
+        var moved = 0;
+        foreach (var id in (await requests.ListAsync(r => r.Status == LeaveStatus.ManagerApproval, ct)).Select(r => r.Id).ToList())
+        {
+            if (await requests.GetByIdAsync(id, ct) is not { Status: LeaveStatus.ManagerApproval } r) continue;
+            if (await employees.GetByIdAsync(r.EmployeeId, ct) is not { } e) continue;
+            var now = DateTime.UtcNow;
+            var current = await ManagerOfAsync(e, ct);
+            if (current == r.ManagerUserId) continue;
+            if (current is null)
+                r.RecordStep(LeaveAction.Reassigned, LeaveStatus.HrApproval, null, "GRSMS",
+                    "There is no active line manager or Head of Department to decide, so the request moved on to HR.", now);
+            else
+            {
+                var name = (await users.GetDisplayNamesAsync([current], ct)).GetValueOrDefault(current, "the new line manager");
+                r.ManagerUserId = current;
+                r.StatusChangedAt = now; // the chaser counts from now, for the new approver
+                r.RecordStep(LeaveAction.Reassigned, LeaveStatus.ManagerApproval, null, "GRSMS",
+                    $"The employee's line manager changed, so the request now waits for {name}.", now);
+            }
+            if (!(await SaveAsync(ct)).Succeeded) continue;
+            if (await types.GetByIdAsync(r.LeaveTypeId, ct) is { } t) await TellApproverAsync(r, t, ct);
+            moved++;
+        }
+        if (moved > 0) logger.LogInformation("Leave: {Moved} waiting requests moved to the employee's current approver", moved);
+        return moved;
     }
 
     /// <summary>For payroll: the working days of unpaid leave an employee took in a month.</summary>

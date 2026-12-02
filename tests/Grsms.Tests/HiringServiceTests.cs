@@ -300,6 +300,18 @@ public class HiringServiceTests : IAsyncLifetime
         var mail = _db.SentEmails();
         Assert.Contains(mail, m => m.Contains("To: ro@grel.test") && m.Contains("started automatically"));
         Assert.Contains(mail, m => m.Contains("To: ama@mail.test") && m.Contains("appointment letter"));
+
+        // Trust pass (1 Dec 2026, docs/46): the check still pending can be finished after acceptance; no new checks are added.
+        AsRecruiter();
+        var hired = (await Run(s => s.GetCaseAsync(app)))!;
+        Assert.Equal((true, false), (hired.CanCompleteChecks, hired.CanRecordChecks));
+        var pendingId = await Db(db => db.BackgroundChecks.Where(c => c.JobApplicationId == app && c.Status == CheckStatus.Pending).Select(c => c.Id).FirstAsync());
+        // docs/46 §3.1 (GREL's decision): a check failing after acceptance is reported to the HR Managers and the Head of Department.
+        Assert.True((await Run(s => s.CompleteCheckAsync(pendingId, CheckStatus.Failed, "The referee did not confirm the employment."))).Succeeded);
+        var alerts = _db.SentEmails().Where(m => m.Contains("Subject: Background check failed")).ToList();
+        Assert.Contains(alerts, m => m.Contains("To: hrm@grel.test"));
+        Assert.Contains(alerts, m => m.Contains("To: hod@grel.test"));
+        Assert.DoesNotContain(alerts, m => m.Contains("To: ama@mail.test"));
     }
 
     [Fact]

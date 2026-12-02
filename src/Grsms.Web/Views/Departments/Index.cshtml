@@ -34,7 +34,7 @@
                         <td><a asp-action="Details" asp-route-id="@d.Id" class="fw-semibold text-decoration-none">@d.Name</a></td>
                         <td><code>@d.Code</code></td>
                         <td>@d.DivisionName</td>
-                        <td>@(d.HeadOfDepartmentName ?? "Not assigned")</td>
+                        <td>@(d.HeadOfDepartmentName ?? "Not assigned")@if (d.HeadIsInactive) { <span class="badge rounded-pill text-bg-warning ms-1" title="This account can no longer sign in: name a new Head, or this department's Head of Department steps wait.">Account off</span> }</td>
                         <td class="text-center">@d.UnitCount</td>
                         <td><partial name="_ActiveBadge" model="d.IsActive" /></td>
                         <td class="text-end text-nowrap">

@@ -121,6 +121,7 @@ public class HiringService(
             FormExpiresOn = draft?.ExpiresOn ?? DefaultReplyBy(current?.ProposedStartDate ?? Today),
             FormTerms = draft is null ? DefaultTerms : draft.Terms,
             CanRecordChecks = ChecksOn && IsRecruiter && !own && HiringWorkflow.CanCheck(app.Status),
+            CanCompleteChecks = ChecksOn && IsRecruiter && !own && (HiringWorkflow.CanCheck(app.Status) || app.Status == ApplicationStatus.Hired),
             ChecksOn = ChecksOn,
             ChecksPending = ChecksOn ? appChecks.Count(c => c.Status == CheckStatus.Pending) : 0,
             CanRecommend = IsRecruiter && !own && recommendBlocked is null,
@@ -219,7 +220,23 @@ public class HiringService(
         check.Notes = notes;
         check.CompletedAt = DateTime.UtcNow;
         app.RecordStep(ApplicationAction.CheckRecorded, app.Status, MyId, scope.UserName, $"{EnumText.Label(check.Type)}: {EnumText.Label(status)}", DateTime.UtcNow);
-        return await SaveAsync(ct);
+        var saved = await SaveAsync(ct);
+
+        // Trust pass (1 Dec 2026, docs/46 §3.1, GREL's decision): a check that fails once the offer has gone out (sent or accepted)
+        // is reported to the HR Managers and the Head(s) of Department. Nothing is stopped automatically: they decide what follows.
+        if (saved.Succeeded && status == CheckStatus.Failed && app.Status is ApplicationStatus.Offer or ApplicationStatus.Hired)
+        {
+            var stage = app.Status == ApplicationStatus.Hired ? "has accepted the offer" : "has been sent an offer";
+            var subject = $"Background check failed: {app.FullName}";
+            var html = $"<b>{WorkflowMailer.Enc(app.FullName)}</b> {stage}, and the {WorkflowMailer.Enc(EnumText.Label(check.Type).ToLowerInvariant())} check " +
+                       $"({WorkflowMailer.Enc(check.Subject)}) has <b>failed</b>: {WorkflowMailer.Enc(notes)}. Please decide what happens next " +
+                       "(for example, withdraw the offer or stop the onboarding).";
+            var hods = await HodsAsync(app, ct);
+            await mailer.ToRoleAsync(Roles.HrManager, [app.ApplicantUserId, .. hods], subject, html, links.HiringCase(app.Id), "Open the hiring case", ct);
+            foreach (var hod in hods)
+                await mailer.ToUserAsync(hod, subject, html, links.HiringCase(app.Id), "Open the hiring case", ct);
+        }
+        return saved;
     }
 
     // ===================================================================== Hiring recommendation

@@ -133,6 +133,42 @@ public static class LeaveWorkflow
         return d;
     }
 
+    /// <summary>To the nearest half day.</summary>
+    public static decimal HalfDays(decimal days) => Math.Round(days * 2, MidpointRounding.AwayFromZero) / 2;
+
+    /// <summary>The part of <paramref name="year"/> from <paramref name="from"/> to 31 December (0 to 1, by calendar days).</summary>
+    public static decimal ShareFrom(int year, DateOnly from)
+    {
+        var first = new DateOnly(year, 1, 1);
+        var last = new DateOnly(year, 12, 31);
+        if (from <= first) return 1;
+        if (from > last) return 0;
+        return (decimal)(last.DayNumber - from.DayNumber + 1) / (last.DayNumber - first.DayNumber + 1);
+    }
+
+    /// <summary>
+    /// Trust pass (1 Dec 2026, docs/46 §3.3, GREL's decision): a year's days by grade, PRO RATA when the grade changed during the
+    /// year. <paramref name="lines"/> = (date the grade took effect, that grade's days per year), from the job history. The grade in
+    /// force on 1 January (or, for someone who joined during the year, their first grade) counts from 1 January, so joining
+    /// mid-year still gives the full year's days, as before. Rounded to the nearest half day.
+    /// </summary>
+    public static decimal ProRata(int year, IEnumerable<(DateOnly From, decimal Days)> lines)
+    {
+        var first = new DateOnly(year, 1, 1);
+        var ordered = lines.Where(l => l.From.Year <= year).OrderBy(l => l.From).ToList();
+        if (ordered.Count == 0) return 0;
+        var atStart = ordered.FindLastIndex(l => l.From <= first);
+        var segments = new List<(DateOnly From, decimal Days)> { (first, ordered[Math.Max(atStart, 0)].Days) };
+        segments.AddRange(ordered.Where(l => l.From > first));
+        decimal total = 0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var share = ShareFrom(year, segments[i].From) - (i + 1 < segments.Count ? ShareFrom(year, segments[i + 1].From) : 0);
+            total += segments[i].Days * share;
+        }
+        return HalfDays(total);
+    }
+
     /// <summary>The eight types created with the module (HR adjusts the days on Leave setup before use).</summary>
     public static readonly IReadOnlyList<(int Id, string Code, string Name, decimal Days, bool HasBalance, bool ByGrade, bool Paid, decimal Carry, int? DocAfter)> DefaultTypes =
     [

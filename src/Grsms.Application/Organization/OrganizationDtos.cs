@@ -52,7 +52,8 @@ public record DepartmentListItemDto(
     string DivisionName,
     string? HeadOfDepartmentName,
     int UnitCount,
-    bool IsActive);
+    bool IsActive,
+    bool HeadIsInactive = false); // trust pass (1 Dec 2026, docs/46 T5): the named Head can no longer sign in (left or switched off)
 
 /// <summary>Everything shown on the Department details page.</summary>
 public record DepartmentDetailsDto(

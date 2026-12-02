@@ -476,9 +476,37 @@ public class SeparationService(
     public async Task<SeparationRunResult> RunDailyAsync(DateOnly today, CancellationToken ct = default)
     {
         var done = 0;
-        foreach (var s in await separations.ListAsync(s => s.Status == SeparationStatus.Approved && s.LastWorkingDay < today, ct))
-            if (await CompleteAsync(s, null, "System", ct)) done++;
+        // Trust pass (1 Dec 2026, docs/46): loaded again inside the loop, as a save conflict clears the database context (see
+        // MovementService.RunDailyAsync).
+        foreach (var id in (await separations.ListAsync(s => s.Status == SeparationStatus.Approved && s.LastWorkingDay < today, ct)).Select(s => s.Id).ToList())
+            if (await separations.GetByIdAsync(id, ct) is { Status: SeparationStatus.Approved } s && await CompleteAsync(s, null, "System", ct)) done++;
+        await MoveOnFromInactiveHodsAsync(ct);
         return new SeparationRunResult(done);
+    }
+
+    /// <summary>
+    /// Trust pass (1 Dec 2026, docs/46): separations waiting for a Head of Department whose account is no longer active (switched
+    /// off on the Users page) move on to HR, each saved on its own. Returns how many.
+    /// </summary>
+    public async Task<int> MoveOnFromInactiveHodsAsync(CancellationToken ct = default)
+    {
+        var moved = 0;
+        var waiting = await separations.ListAsync(s => s.Status == SeparationStatus.HodApproval && s.HodUserId != null, ct);
+        foreach (var hod in waiting.Select(s => s.HodUserId!).Distinct().ToList())
+        {
+            if (await users.IsActiveStaffAsync(hod, ct)) continue;
+            foreach (var id in waiting.Where(s => s.HodUserId == hod).Select(s => s.Id).ToList())
+            {
+                if (await separations.GetByIdAsync(id, ct) is not { Status: SeparationStatus.HodApproval } s) continue;
+                s.RecordStep(SeparationAction.Reassigned, SeparationStatus.HrApproval, null, "GRSMS",
+                    "The Head of Department's account is no longer active, so the separation moved on to HR.", DateTime.UtcNow);
+                if (!(await SaveAsync(ct)).Succeeded) continue;
+                await TellApproverAsync(s, ct);
+                moved++;
+            }
+        }
+        if (moved > 0) logger.LogInformation("Separations: {Moved} moved on to HR (Head of Department no longer active)", moved);
+        return moved;
     }
 
     /// <summary>
@@ -502,13 +530,12 @@ public class SeparationService(
                 m.RecordStep(MovementAction.Cancelled, MovementStatus.Cancelled, actorId, actorName, $"The employee left GREL ({s.Number}).", now);
 
         // Nothing may wait for someone who has left (1 Dec 2026): their own leave after the last day is cancelled, and what waits
-        // for their approval as line manager or Head of Department moves on to HR.
+        // for their approval as Head of Department moves on to HR. Leave waiting for them as line manager is moved by the leave job's
+        // next run to the employee's current approver (the Head of Department, else HR: LeaveService.RefreshManagersAsync, docs/46 §3.2).
         var left = $"{s.EmployeeName} left GREL ({s.Number}).";
         foreach (var l in await leaveRequests.ListAsync(l => l.EmployeeId == e.Id && l.StartDate > s.LastWorkingDay, ct))
             if (Grsms.Domain.Leave.LeaveWorkflow.IsPending(l.Status) || l.Status == Grsms.Domain.Leave.LeaveStatus.Approved)
                 l.RecordStep(Grsms.Domain.Leave.LeaveAction.Reassigned, Grsms.Domain.Leave.LeaveStatus.Cancelled, actorId, actorName, left, now);
-        foreach (var l in await leaveRequests.ListAsync(l => l.ManagerUserId == e.UserId && l.Status == Grsms.Domain.Leave.LeaveStatus.ManagerApproval, ct))
-            l.RecordStep(Grsms.Domain.Leave.LeaveAction.Reassigned, Grsms.Domain.Leave.LeaveStatus.HrApproval, actorId, actorName, left, now);
         foreach (var m in await movements.ListAsync(m => m.HodUserId == e.UserId && m.Status == MovementStatus.HodApproval, ct))
             m.RecordStep(MovementAction.Reassigned, MovementStatus.HrApproval, actorId, actorName, left, now);
         foreach (var other in await separations.ListAsync(x => x.HodUserId == e.UserId && x.Status == SeparationStatus.HodApproval && x.Id != s.Id, ct))
@@ -529,6 +556,15 @@ public class SeparationService(
                 $"{E(s.EmployeeName)} left GREL ({E(s.Number)}), but their GRSMS account could not be switched off automatically: " +
                 $"{E(string.Join(" ", blocked.Errors))}", links.Separation(s.Id), "Open the separation", ct);
         }
+
+        // Trust pass (1 Dec 2026, docs/46 T5): a Head of Department who leaves is still named on their departments, and the
+        // recruitment, probation and hiring steps of those departments would wait for them. HR is asked to name a new Head.
+        var headed = (await departments.ListAsync(d => d.HeadOfDepartmentUserId == e.UserId, ct)).Select(d => d.Name).OrderBy(n => n).ToList();
+        if (headed.Count > 0)
+            await mailer.ToRoleAsync(Roles.HrManager, [e.UserId], $"Name a new Head of Department: {s.EmployeeName} has left",
+                $"{E(s.EmployeeName)} has left GREL ({E(s.Number)}) and was Head of <b>{E(string.Join(", ", headed))}</b>. Until a new Head is named " +
+                "(Administration → Departments), the Head of Department steps of recruitment, interviews, hiring and probation in " +
+                $"{(headed.Count == 1 ? "that department" : "those departments")} wait.", links.Separation(s.Id), "Open the separation", ct);
         return true;
     }
 

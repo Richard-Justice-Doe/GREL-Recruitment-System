@@ -35,7 +35,7 @@ public class UserDirectory(ApplicationDbContext db) : IUserDirectory
 
     public Task<UserContact?> GetContactAsync(string userId, CancellationToken ct = default) =>
         db.Users.AsNoTracking()
-            .Where(u => u.Id == userId && u.Email != null)
+            .Where(u => u.Id == userId && u.Email != null && u.IsActive) // trust pass (docs/46 T6): no workflow email to someone who has left
             .Select(u => new UserContact(u.Id, u.FullName, u.Email!))
             .FirstOrDefaultAsync(ct);
 

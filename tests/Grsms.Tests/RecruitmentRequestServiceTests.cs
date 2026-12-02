@@ -427,6 +427,11 @@ public class RecruitmentRequestServiceTests : IAsyncLifetime
     {
         // This HOD is also a Recruitment Officer: their own request skips stage 1 but another Recruitment Officer must do stage 2.
         var hodRo = await _db.CreateUserAsync("dual@grel.test", Apm, Roles.HeadOfDepartment, Roles.RecruitmentOfficer);
+        using (var scope = _db.NewScope()) // docs/46 §3.4: Head rights come only from being named Head of the department
+        {
+            (await scope.ServiceProvider.GetRequiredService<IRepository<Department>>().GetByIdAsync(Apm))!.HeadOfDepartmentUserId = hodRo;
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        }
         As(hodRo, Roles.HeadOfDepartment, Roles.RecruitmentOfficer);
         var id = await SubmitAsCurrentUserAsync(Form());
 

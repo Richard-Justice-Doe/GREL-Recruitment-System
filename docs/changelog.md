@@ -12,6 +12,10 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 A 401 or 403 now says whether no key was sent or the key was refused. The key never appears in a message or a log.
 
+Later the same day (the key was refused in the Authorization header):
+* A refusal now shows **what the API asks for** (its `WWW-Authenticate` header) and **the start of its answer**, with the key blanked out.
+* **`?name`** in the header box (e.g. `?api_key`) sends the key in the address instead of a header.
+
 **Files:** `SettingCatalogue` (`EmployeeApi:ApiKey`, `EmployeeApi:KeyHeader`), `EmployeeApiService` (`AuthHeader`, `ClearKeyAsync`, checks on save), `IEmployeeApiClient`/`EmployeeApiClient` (the header), `EmployeeApiController.ClearKey`, `Views/EmployeeApi/Index.cshtml`.
 
 **Checked:** new `EmployeeApiKeyTests`: the header rule, and the real client against a local server that answers only with the right key. The full suite passes (407). No database change.

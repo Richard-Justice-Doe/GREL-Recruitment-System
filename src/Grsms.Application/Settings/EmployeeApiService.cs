@@ -42,7 +42,7 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         if (!string.IsNullOrEmpty(url) && !IsHttpUrl(url))
             return Task.FromResult(Result.Failure("Employee list URL: enter a full address starting with http:// or https://."));
         var header = values.GetValueOrDefault(SettingCatalogue.EmployeeApiKeyHeader)?.Trim();
-        if (!string.IsNullOrEmpty(header) && !IsHeaderName(header))
+        if (!string.IsNullOrEmpty(header) && !IsHeaderName(header.StartsWith('?') ? header[1..] : header))
             return Task.FromResult(Result.Failure("Header: use a header name only, e.g. Authorization or x-api-key (letters, digits and - only)."));
         var key = values.GetValueOrDefault(SettingCatalogue.EmployeeApiKey);
         if (key is not null && key.Any(char.IsControl))
@@ -64,6 +64,10 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         return (name, value);
     }
 
+    /// <summary>The URL with one more query-string parameter (encoded).</summary>
+    public static string WithQuery(string url, string name, string value) =>
+        url + (url.Contains('?') ? "&" : "?") + Uri.EscapeDataString(name) + "=" + Uri.EscapeDataString(value);
+
     /// <summary>2 Dec 2026: removes the saved API key (Super Admin).</summary>
     public Task<Result> ClearKeyAsync(CancellationToken ct = default) => settings.ClearSecretAsync(SettingCatalogue.EmployeeApiKey, ct);
 
@@ -79,14 +83,26 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         var timeout = TimeSpan.FromSeconds(seconds is >= 1 and <= 300 ? seconds : 30);
 
         var started = DateTime.UtcNow;
-        var auth = AuthHeader(store.Get(SettingCatalogue.EmployeeApiKeyHeader), store.Get(SettingCatalogue.EmployeeApiKey));
+        var headerSetting = store.Get(SettingCatalogue.EmployeeApiKeyHeader)?.Trim();
+        var key = store.Get(SettingCatalogue.EmployeeApiKey)?.Trim();
+        (string Name, string Value)? auth;
+        if (headerSetting is { Length: > 1 } q && q.StartsWith('?') && !string.IsNullOrEmpty(key))
+        {
+            // 2 Dec 2026: "?api_key" = the key goes in the address (query string) instead of a header.
+            url = WithQuery(url, q[1..], key);
+            auth = (q, key); // only so a refusal message can blank the key out; no header is sent for "?…"
+        }
+        else auth = AuthHeader(headerSetting, key);
         var (body, status, error) = await client.GetAsync(url, timeout, ct, auth);
+        if (error is not null && key is { Length: >= 4 }) error = error.Replace(key, "[key]", StringComparison.Ordinal).Replace(Uri.EscapeDataString(key), "[key]", StringComparison.Ordinal);
         var ms = (long)(DateTime.UtcNow - started).TotalMilliseconds;
         if (error is not null)
             return EmployeeApiResult.Failed(status is 401 or 403
                 ? error + (auth is null
                     ? " The API needs a key: enter the API key above and save."
-                    : $" The API refused the key sent in the \"{auth.Value.Name}\" header: check the key, and the header the API expects.")
+                    : auth.Value.Name.StartsWith('?')
+                        ? $" The API refused the key sent in the address as \"{auth.Value.Name[1..]}\": check the key, and where the API expects it."
+                        : $" The API refused the key sent in the \"{auth.Value.Name}\" header: check the key, and the header the API expects.")
                 : error, status, ms);
         return Parse(body ?? "", status, ms);
     }

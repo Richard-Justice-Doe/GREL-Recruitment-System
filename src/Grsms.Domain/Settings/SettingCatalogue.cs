@@ -249,7 +249,8 @@ public static class SettingCatalogue
             SettingKind.Secret, MaxLength: 2000),
         new(EmployeeApiKeyHeader, EmployeeApiGroup, "Send the key in the header",
             "Usually Authorization: the key is then sent as \"Bearer <key>\" (paste the whole value, e.g. \"Basic …\", for another scheme). " +
-            "Some APIs want another header, e.g. x-api-key: the key is then sent as it is.", SettingKind.Text, "Authorization", MaxLength: 100),
+            "Some APIs want another header, e.g. x-api-key: the key is then sent as it is. To send the key in the address instead, " +
+            "write ? and the parameter name, e.g. ?api_key.", SettingKind.Text, "Authorization", MaxLength: 100),
         new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),
         new(AiProviderKey, AiService, "Provider", "Anthropic (Claude), OpenAI, Azure OpenAI or Google Gemini.", SettingKind.Text, "Anthropic", MaxLength: 30),

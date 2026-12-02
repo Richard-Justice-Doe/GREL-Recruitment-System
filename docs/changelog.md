@@ -4,6 +4,20 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 2 December 2026: Employee API key
+
+**What changed:** GREL's employee API answered **401 Unauthorized**, because GRSMS sent no key. *Administration → Employee API* now has:
+* **API key:** stored encrypted, never shown again; leave it empty to keep the current one. **Remove the API key** clears it.
+* **Send the key in the header:** `Authorization` by default, which sends `Bearer <key>`. For another scheme, paste the whole value (e.g. `Basic …`); for an API that wants another header, name it (e.g. `x-api-key`), and the key is sent as it is.
+
+A 401 or 403 now says whether no key was sent or the key was refused. The key never appears in a message or a log.
+
+**Files:** `SettingCatalogue` (`EmployeeApi:ApiKey`, `EmployeeApi:KeyHeader`), `EmployeeApiService` (`AuthHeader`, `ClearKeyAsync`, checks on save), `IEmployeeApiClient`/`EmployeeApiClient` (the header), `EmployeeApiController.ClearKey`, `Views/EmployeeApi/Index.cshtml`.
+
+**Checked:** new `EmployeeApiKeyTests`: the header rule, and the real client against a local server that answers only with the right key. The full suite passes (407). No database change.
+
+---
+
 ## 2 December 2026: New sidebar; personal pages under "My account"
 
 **What changed (user's request, from a reference design):**

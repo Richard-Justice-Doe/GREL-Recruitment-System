@@ -15,7 +15,9 @@ public record EmployeeApiResult(bool Succeeded, string? Error, int? StatusCode, 
 public interface IEmployeeApiClient
 {
     /// <summary>The response body as text, or an error message. Never throws for network problems.</summary>
-    Task<(string? Body, int? StatusCode, string? Error)> GetAsync(string url, TimeSpan timeout, CancellationToken ct = default);
+    /// <param name="auth">2 Dec 2026: the header carrying the API key (name, value), or null for no key. Never logged or shown.</param>
+    Task<(string? Body, int? StatusCode, string? Error)> GetAsync(string url, TimeSpan timeout, CancellationToken ct = default,
+        (string Name, string Value)? auth = null);
 }
 
 /// <summary>
@@ -39,8 +41,33 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         var url = values.GetValueOrDefault(SettingCatalogue.EmployeeApiUrl)?.Trim();
         if (!string.IsNullOrEmpty(url) && !IsHttpUrl(url))
             return Task.FromResult(Result.Failure("Employee list URL: enter a full address starting with http:// or https://."));
+        var header = values.GetValueOrDefault(SettingCatalogue.EmployeeApiKeyHeader)?.Trim();
+        if (!string.IsNullOrEmpty(header) && !IsHeaderName(header))
+            return Task.FromResult(Result.Failure("Header: use a header name only, e.g. Authorization or x-api-key (letters, digits and - only)."));
+        var key = values.GetValueOrDefault(SettingCatalogue.EmployeeApiKey);
+        if (key is not null && key.Any(char.IsControl))
+            return Task.FromResult(Result.Failure("API key: paste the key on one line."));
         return settings.SaveGroupAsync(SettingCatalogue.EmployeeApiGroup, values, ct);
     }
+
+    /// <summary>
+    /// 2 Dec 2026: the header that carries the API key, or null when no key is saved. With "Authorization" (the default), a key
+    /// that is one word is sent as "Bearer &lt;key&gt;"; a value with a space (e.g. "Basic abc…") is sent as it is. Any other header
+    /// (e.g. x-api-key) carries the key as it is.
+    /// </summary>
+    public static (string Name, string Value)? AuthHeader(string? headerName, string? key)
+    {
+        key = key?.Trim();
+        if (string.IsNullOrEmpty(key)) return null;
+        var name = string.IsNullOrWhiteSpace(headerName) ? "Authorization" : headerName.Trim();
+        var value = name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) && !key.Contains(' ') ? $"Bearer {key}" : key;
+        return (name, value);
+    }
+
+    /// <summary>2 Dec 2026: removes the saved API key (Super Admin).</summary>
+    public Task<Result> ClearKeyAsync(CancellationToken ct = default) => settings.ClearSecretAsync(SettingCatalogue.EmployeeApiKey, ct);
+
+    private static bool IsHeaderName(string s) => s.Length <= 100 && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public async Task<EmployeeApiResult> PullAsync(CancellationToken ct = default)
     {
@@ -52,9 +79,15 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         var timeout = TimeSpan.FromSeconds(seconds is >= 1 and <= 300 ? seconds : 30);
 
         var started = DateTime.UtcNow;
-        var (body, status, error) = await client.GetAsync(url, timeout, ct);
+        var auth = AuthHeader(store.Get(SettingCatalogue.EmployeeApiKeyHeader), store.Get(SettingCatalogue.EmployeeApiKey));
+        var (body, status, error) = await client.GetAsync(url, timeout, ct, auth);
         var ms = (long)(DateTime.UtcNow - started).TotalMilliseconds;
-        if (error is not null) return EmployeeApiResult.Failed(error, status, ms);
+        if (error is not null)
+            return EmployeeApiResult.Failed(status is 401 or 403
+                ? error + (auth is null
+                    ? " The API needs a key: enter the API key above and save."
+                    : $" The API refused the key sent in the \"{auth.Value.Name}\" header: check the key, and the header the API expects.")
+                : error, status, ms);
         return Parse(body ?? "", status, ms);
     }
 

@@ -592,7 +592,7 @@ public class OnboardingWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWe
         var panel = await (await SignedInAsync("m.panel@grel.test")).GetStringAsync("/");
         Assert.Contains("Interviews", panel);
         // flat: few links. Only "My account" (their own pages, 2 Dec 2026) is a group.
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(panel, "<details class=\"nav-group").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(panel, "<details class=\"nav-group"));
         Assert.Contains("<details class=\"nav-group group-me\"", panel);
 
         var admin = await SignedInAsync("m.admin@grel.test");

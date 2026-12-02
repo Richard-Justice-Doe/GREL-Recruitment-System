@@ -117,6 +117,8 @@ public static class SettingCatalogue
     public const string EmployeeApiGroup = "Employee API";
     public const string EmployeeApiUrl = "EmployeeApi:Url";
     public const string EmployeeApiTimeoutSeconds = "EmployeeApi:TimeoutSeconds";
+    public const string EmployeeApiKey = "EmployeeApi:ApiKey";          // 2 Dec 2026 (secret)
+    public const string EmployeeApiKeyHeader = "EmployeeApi:KeyHeader"; // 2 Dec 2026, default "Authorization"
 
     public const string AiService = "AI service";
     public const string AiFeaturesGroup = "AI features";
@@ -241,6 +243,13 @@ public static class SettingCatalogue
         new(CelebrationFromHourGmt, CelebrationsGroup, "Send from (hour, GMT)", "The hour of the morning the announcements go out.", SettingKind.Number, "7", Min: 0, Max: 23),
         new(EmployeeApiUrl, EmployeeApiGroup, "Employee list URL", "The full address (http:// or https://) that returns the employee list as JSON, e.g. https://hr.grel.example/api/employees.",
             SettingKind.Text, MaxLength: 500),
+        // 2 Dec 2026: the API refused GRSMS without a key (401 Unauthorized).
+        new(EmployeeApiKey, EmployeeApiGroup, "API key",
+            "The key or token GREL's employee API gave GRSMS. Stored encrypted and never shown again; leave empty to keep the current one.",
+            SettingKind.Secret, MaxLength: 2000),
+        new(EmployeeApiKeyHeader, EmployeeApiGroup, "Send the key in the header",
+            "Usually Authorization: the key is then sent as \"Bearer <key>\" (paste the whole value, e.g. \"Basic …\", for another scheme). " +
+            "Some APIs want another header, e.g. x-api-key: the key is then sent as it is.", SettingKind.Text, "Authorization", MaxLength: 100),
         new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),
         new(AiProviderKey, AiService, "Provider", "Anthropic (Claude), OpenAI, Azure OpenAI or Google Gemini.", SettingKind.Text, "Anthropic", MaxLength: 30),

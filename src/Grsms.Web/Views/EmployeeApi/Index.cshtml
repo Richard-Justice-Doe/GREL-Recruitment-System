@@ -32,8 +32,21 @@
                     var id = "f-" + d.Key.Replace(':', '-');
                     <div class="mb-3">
                         <label class="form-label" for="@id">@d.Label</label>
-                        <input id="@id" name="@d.Key" type="@(d.Kind == SettingKind.Number ? "number" : "text")" class="form-control"
-                               maxlength="@d.MaxLength" value="@r.Value" />
+                        @if (d.Kind == SettingKind.Secret)
+                        {
+                            @* 2 Dec 2026: the API key. Never sent back to the browser; empty = keep the current one. *@
+                            <input id="@id" name="@d.Key" type="password" class="form-control" maxlength="@d.MaxLength" autocomplete="new-password"
+                                   placeholder="@(r.HasValue ? "A key is saved. Type a new one to replace it." : "Paste the API key")" />
+                            @if (r.HasValue)
+                            {
+                                <div class="small mt-1"><span class="badge rounded-pill badge-soft-success"><i class="fa-solid fa-key me-1"></i>A key is saved</span></div>
+                            }
+                        }
+                        else
+                        {
+                            <input id="@id" name="@d.Key" type="@(d.Kind == SettingKind.Number ? "number" : "text")" class="form-control"
+                                   maxlength="@d.MaxLength" value="@r.Value" />
+                        }
                         <div class="form-text">@d.Help</div>
                     </div>
                 }
@@ -43,6 +56,14 @@
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Save</button>
             }
         </form>
+        @if (canManage && Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiKey && r.HasValue && r.Source == "screen"))
+        {
+            <form asp-action="ClearKey" method="post" class="mt-2">
+                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove the saved API key? Pulling will be refused until a new key is saved.">
+                    <i class="fa-solid fa-trash-can me-1"></i>Remove the API key
+                </button>
+            </form>
+        }
         <hr />
         <form asp-action="Pull" method="post">
             <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>

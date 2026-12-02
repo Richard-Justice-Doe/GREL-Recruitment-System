@@ -27,6 +27,17 @@ public class EmployeeApiController(EmployeeApiService api) : AppController
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>2 Dec 2026: removes the saved API key.</summary>
+    [HttpPost]
+    [Authorize(Policy = Policies.ManageSystemSettings)]
+    public async Task<IActionResult> ClearKey(CancellationToken ct)
+    {
+        var result = await api.ClearKeyAsync(ct);
+        if (result.Succeeded) Success("The API key has been removed.");
+        else Fail(result);
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost]
     public async Task<IActionResult> Pull(CancellationToken ct) => ShowPage(await api.PullAsync(ct));
 

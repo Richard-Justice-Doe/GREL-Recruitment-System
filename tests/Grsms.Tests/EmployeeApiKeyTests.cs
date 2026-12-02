@@ -24,53 +24,60 @@ public class EmployeeApiKeyTests
     }
 
     [Fact]
-    public async Task Find_how_the_API_wants_the_key_tries_the_common_places_and_saves_the_one_that_works()
+    public async Task Test_the_API_key_says_whether_it_works_is_refused_or_reaches_the_wrong_address_and_saves_nothing()
     {
-        // 2 Dec 2026: an API that only accepts the key in an x-api-key header ("Authentication is required" otherwise).
+        // 2 Dec 2026: an API that wants the key in x-api-key; the list is at /api/employees, the root /api answers 404.
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var seen = new List<string>();
         var server = Task.Run(async () =>
         {
-            while (true)
+            for (var i = 0; i < 3; i++)
             {
                 using var socket = await listener.AcceptTcpClientAsync();
                 var stream = socket.GetStream();
                 var buffer = new byte[8192];
                 var request = Encoding.ASCII.GetString(buffer, 0, await stream.ReadAsync(buffer));
-                seen.Add(request);
-                var ok = request.Contains("x-api-key: k-123", StringComparison.OrdinalIgnoreCase);
-                var body = ok ? "[{\"staffNo\":\"GREL-1\"}]" : "{\"success\":false,\"message\":\"Authentication is required.\"}";
+                var keyOk = request.Contains("x-api-key: k-123", StringComparison.OrdinalIgnoreCase);
+                var list = request.StartsWith("GET /api/employees ", StringComparison.Ordinal);
+                var (status, body) = !keyOk ? ("401 Unauthorized", "{\"success\":false,\"message\":\"Invalid API key.\"}")
+                    : list ? ("200 OK", "[{\"staffNo\":\"GREL-1\"},{\"staffNo\":\"GREL-2\"}]") : ("404 Not Found", "{\"message\":\"Not found\"}");
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(
-                    $"HTTP/1.1 {(ok ? "200 OK" : "401 Unauthorized")}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
-                if (ok) return;
+                    $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
             }
         });
 
         using var db = new Infrastructure.TestDatabase();
         db.CurrentUser.SignInAs("sa", "Super Admin", Grsms.Domain.Security.Roles.SuperAdmin);
-        using (var scope = db.NewScope())
-            await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ISettingsStore>(scope.ServiceProvider)
-                .SaveAsync(new Dictionary<string, string?>
-                {
-                    [Grsms.Domain.Settings.SettingCatalogue.EmployeeApiUrl] = $"http://127.0.0.1:{port}/api/employees",
-                    [Grsms.Domain.Settings.SettingCatalogue.EmployeeApiKey] = "k-123"
-                });
+        var list = $"http://127.0.0.1:{port}/api/employees";
         using (var scope = db.NewScope())
         {
             var api = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<EmployeeApiService>(scope.ServiceProvider);
-            var r = await api.DetectAsync();
-            Assert.Null(r.Error);
-            Assert.Equal("x-api-key", r.Found);
-            Assert.Equal(["Authorization", "x-api-key"], r.Attempts.Select(a => a.Place));
-            Assert.Equal(401, r.Attempts[0].Status);
+            var refused = await api.TestKeyAsync(list, "wrong-key", "x-api-key");
+            Assert.Equal((EmployeeApiService.KeyTestOutcome.Refused, 401), (refused.Outcome, refused.Status));
+            Assert.Contains("Invalid API key.", refused.Message);
+            Assert.DoesNotContain("wrong-key", refused.Message);
+
+            var works = await api.TestKeyAsync(list, "k-123", "x-api-key");
+            Assert.Equal(EmployeeApiService.KeyTestOutcome.Works, works.Outcome);
+            Assert.Contains("2 record(s)", works.Message);
+            Assert.DoesNotContain("k-123", works.Message);
+
+            var root = await api.TestKeyAsync($"http://127.0.0.1:{port}/api", "k-123", "x-api-key");
+            Assert.Equal((EmployeeApiService.KeyTestOutcome.WrongAddress, 404), (root.Outcome, root.Status));
+
+            Assert.Equal(EmployeeApiService.KeyTestOutcome.NotReady, (await api.TestKeyAsync(list, "", "x-api-key")).Outcome); // no key typed or saved
         }
         using (var scope = db.NewScope())
         {
             var store = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ISettingsStore>(scope.ServiceProvider);
-            Assert.Equal("x-api-key", store.Get(Grsms.Domain.Settings.SettingCatalogue.EmployeeApiKeyHeader)); // saved
+            Assert.Null(store.Get(Grsms.Domain.Settings.SettingCatalogue.EmployeeApiKey)); // a test saves nothing
         }
+        db.CurrentUser.SignInAs("hr", "HR Manager", Grsms.Domain.Security.Roles.HrManager);
+        using (var scope = db.NewScope())
+            Assert.Equal(EmployeeApiService.KeyTestOutcome.NotReady,
+                (await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<EmployeeApiService>(scope.ServiceProvider)
+                    .TestKeyAsync(list, "k-123", "x-api-key")).Outcome); // Super Admin only
         await server;
         listener.Stop();
     }

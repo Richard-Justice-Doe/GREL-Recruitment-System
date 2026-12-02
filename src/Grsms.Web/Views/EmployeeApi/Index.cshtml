@@ -53,9 +53,40 @@
             </fieldset>
             @if (canManage)
             {
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Save</button>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Save</button>
+                    @* 2 Dec 2026: one request with what is on the form (an empty key box = the saved key); nothing is saved. *@
+                    <button type="submit" formaction="@Url.Action("Test")" class="btn btn-outline-secondary"
+                            title="Sends one request with the URL, key and header above (the saved key if the box is empty). Nothing is saved.">
+                        <i class="fa-solid fa-plug-circle-check me-1"></i>Test the API key
+                    </button>
+                </div>
             }
         </form>
+        @if (ViewBag.KeyTest is EmployeeApiService.KeyTestResult test)
+        {
+            var (css, icon) = test.Outcome switch
+            {
+                EmployeeApiService.KeyTestOutcome.Works => ("alert-success", "fa-circle-check"),
+                EmployeeApiService.KeyTestOutcome.WrongAddress => ("alert-warning", "fa-triangle-exclamation"),
+                _ => ("alert-danger", "fa-circle-xmark")
+            };
+            <div class="alert @css small mt-3 mb-0" role="status" id="key-test">
+                <i class="fa-solid @icon me-1"></i><strong>@(test.Outcome switch
+                {
+                    EmployeeApiService.KeyTestOutcome.Works => "The key works.",
+                    EmployeeApiService.KeyTestOutcome.Refused => "The key was refused.",
+                    EmployeeApiService.KeyTestOutcome.WrongAddress => "The key works, but the address is not the employee list.",
+                    EmployeeApiService.KeyTestOutcome.NoAnswer => "No answer from the API.",
+                    _ => "Not tested."
+                })</strong>
+                @test.Message
+                @if (test.Outcome == EmployeeApiService.KeyTestOutcome.Works)
+                {
+                    <div class="mt-1">If you typed the key, click <strong>Save</strong> to keep it (type it again: it is never shown back).</div>
+                }
+            </div>
+        }
         @if (canManage && Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiKey && r.HasValue && r.Source == "screen"))
         {
             <form asp-action="ClearKey" method="post" class="mt-2">
@@ -65,15 +96,6 @@
             </form>
         }
         <hr />
-        @if (canManage && urlSet && Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiKey && r.HasValue))
-        {
-            @* 2 Dec 2026: tries the saved key in the common headers and address parameters; keeps the one the API accepts. *@
-            <form asp-action="Detect" method="post" class="float-end">
-                <button type="submit" class="btn btn-outline-secondary" title="Sends the saved key to the saved URL in each common place (Authorization, x-api-key, ?api_key…) and keeps the one the API accepts.">
-                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Find how the API wants the key
-                </button>
-            </form>
-        }
         <form asp-action="Pull" method="post">
             <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
             @if (!urlSet)

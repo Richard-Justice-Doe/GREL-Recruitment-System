@@ -97,9 +97,19 @@
         var badge = waiting > 0 ? $"<span class=\"nav-count attention group-count\" title=\"Waiting for you\">{waiting}</span>" : "";
         return new Microsoft.AspNetCore.Html.HtmlString(
             $"<details class=\"nav-group group-{key}\" data-nav-group=\"{key}\" data-nav-current=\"{(current == label ? "yes" : "no")}\">" +
-            $"<summary><span class=\"group-dot\" aria-hidden=\"true\"></span> {System.Net.WebUtility.HtmlEncode(label)} {(current == label ? "<span class=\"here-tag\">You are here</span>" : "")}{badge}" +
+            $"<summary><i class=\"fa-solid {GroupIcon(key)} group-icon\" aria-hidden=\"true\"></i> {System.Net.WebUtility.HtmlEncode(label)} {(current == label ? "<span class=\"here-tag\">You are here</span>" : "")}{badge}" +
             "<i class=\"fa-solid fa-chevron-down group-chevron\" aria-hidden=\"true\"></i></summary>");
     }
+
+    // 2 Dec 2026 (user): an icon beside each group heading, in place of the coloured square.
+    private static string GroupIcon(string key) => key switch
+    {
+        "recruitment" => "fa-briefcase",
+        "candidates" => "fa-users",
+        "onboarding" => "fa-door-open",
+        "employees" => "fa-id-badge",
+        _ => "fa-folder"
+    };
 
     private Microsoft.AspNetCore.Html.IHtmlContent GroupEnd(bool flat) =>
         flat || !groupOpen ? Microsoft.AspNetCore.Html.HtmlString.Empty : new Microsoft.AspNetCore.Html.HtmlString("</details>");
@@ -129,7 +139,7 @@
     <nav class="nav flex-column">
         @* The person's own pages (2 Dec 2026: moved here from the account menu in the top bar, which keeps Sign out). *@
         <details class="nav-group group-me" data-nav-group="me" data-nav-current="@(onMyPage ? "yes" : "no")">
-            <summary><span class="group-dot" aria-hidden="true"></span> My account @if (onMyPage) { <span class="here-tag">You are here</span> }<i class="fa-solid fa-chevron-down group-chevron" aria-hidden="true"></i></summary>
+            <summary><i class="fa-solid fa-user group-icon" aria-hidden="true"></i> My account @if (onMyPage) { <span class="here-tag">You are here</span> }<i class="fa-solid fa-chevron-down group-chevron" aria-hidden="true"></i></summary>
             @if (!isCandidate)
             {
                 <a class="nav-link @MyActive(controller == "Profile")" asp-controller="Profile" asp-action="Index"><i class="fa-regular fa-id-card"></i> My profile</a>

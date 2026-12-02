@@ -115,40 +115,45 @@ public class EmployeeApiService(ISettingsStore store, SystemSettingsService sett
         return (body, status, error, auth);
     }
 
-    /// <summary>The places tried by <see cref="DetectAsync"/>, most common first.</summary>
-    public static readonly IReadOnlyList<string> CommonPlaces =
-        ["Authorization", "x-api-key", "api-key", "apikey", "x-auth-token", "x-access-token", "token", "?api_key", "?apikey", "?key", "?token", "?access_token"];
+    public enum KeyTestOutcome { Works, Refused, WrongAddress, NoAnswer, NotReady }
 
-    public sealed record DetectAttempt(string Place, int? Status, bool Worked);
-    public sealed record DetectResult(string? Found, IReadOnlyList<DetectAttempt> Attempts, string? Error);
+    /// <summary>The answer of "Test the API key": what happened, in words, and the HTTP status.</summary>
+    public sealed record KeyTestResult(KeyTestOutcome Outcome, string Message, int? Status);
 
     /// <summary>
-    /// 2 Dec 2026 (the API kept answering "Authentication is required"): sends the saved key to the saved URL in each of the
-    /// <see cref="CommonPlaces"/> in turn, and stops at the first that the API accepts (2xx). That place is then saved as
-    /// "Send the key in the header". Super Admin only; the key only ever goes to the saved URL.
+    /// 2 Dec 2026: "Test the API key". Sends ONE request with the values on the form, nothing saved: the key typed in (or the saved
+    /// one when the box is empty), the header and the URL (or the saved ones when empty). Super Admin only (a key typed in is sent).
+    /// Works = 2xx (with how many employees came back); Refused = 401/403 (with the API's own reason); WrongAddress = any other
+    /// answer (the key got through, but the URL is not the employee list). The key is never in a message.
     /// </summary>
-    public async Task<DetectResult> DetectAsync(CancellationToken ct = default)
+    public async Task<KeyTestResult> TestKeyAsync(string? url, string? key, string? header, CancellationToken ct = default)
     {
-        if (!CanManage) return new(null, [], "Only a Super Admin can do this.");
-        var url = store.Get(SettingCatalogue.EmployeeApiUrl)?.Trim();
-        var key = store.Get(SettingCatalogue.EmployeeApiKey)?.Trim();
-        if (string.IsNullOrEmpty(url) || !IsHttpUrl(url)) return new(null, [], "Save a full http:// or https:// Employee list URL first.");
-        if (string.IsNullOrEmpty(key)) return new(null, [], "Save the API key first.");
+        if (!CanManage) return new(KeyTestOutcome.NotReady, "Only a Super Admin can test the API key.", null);
+        url = string.IsNullOrWhiteSpace(url) ? store.Get(SettingCatalogue.EmployeeApiUrl)?.Trim() : url.Trim();
+        key = string.IsNullOrWhiteSpace(key) ? store.Get(SettingCatalogue.EmployeeApiKey)?.Trim() : key.Trim();
+        header = string.IsNullOrWhiteSpace(header) ? store.Get(SettingCatalogue.EmployeeApiKeyHeader)?.Trim() : header.Trim();
+        if (string.IsNullOrEmpty(url) || !IsHttpUrl(url)) return new(KeyTestOutcome.NotReady, "Enter a full http:// or https:// Employee list URL.", null);
+        if (string.IsNullOrEmpty(key)) return new(KeyTestOutcome.NotReady, "Type the API key (or save one) first.", null);
+        if (!string.IsNullOrEmpty(header) && !IsHeaderName(header.StartsWith('?') ? header[1..] : header))
+            return new(KeyTestOutcome.NotReady, "Header: use a header name only, e.g. Authorization or x-api-key (or ?api_key for the address).", null);
         var seconds = store.GetInt(SettingCatalogue.EmployeeApiTimeoutSeconds);
-        var timeout = TimeSpan.FromSeconds(Math.Min(seconds is >= 1 and <= 300 ? seconds : 30, 15));
+        var timeout = TimeSpan.FromSeconds(seconds is >= 1 and <= 300 ? seconds : 30);
 
-        var attempts = new List<DetectAttempt>();
-        foreach (var place in CommonPlaces)
+        var (body, status, error, auth) = await SendAsync(url, header, key, timeout, ct);
+        var where = auth is { } a && a.Name.StartsWith('?') ? $"in the address as \"{a.Name[1..]}\"" : $"in the \"{auth?.Name ?? "Authorization"}\" header";
+        if (error is null)
         {
-            var (_, status, error, _) = await SendAsync(url, place, key, timeout, ct);
-            // Accepted = any answer but 401/403: e.g. a 404 means the key got through but the URL is not the employee list.
-            var worked = error is null || status is int s && s != 401 && s != 403;
-            attempts.Add(new(place, status, worked));
-            if (!worked) continue;
-            await store.SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.EmployeeApiKeyHeader] = place }, ct);
-            return new(place, attempts, null);
+            var rows = Parse(body ?? "", status);
+            return new(KeyTestOutcome.Works, rows.Succeeded
+                ? $"The key works (sent {where}): the API answered {status} with {rows.TotalRows} record(s)."
+                : $"The key works (sent {where}): the API answered {status}, but not with a list GRSMS can read: {rows.Error}", status);
         }
-        return new(null, attempts, null);
+        if (status is 401 or 403)
+            return new(KeyTestOutcome.Refused, $"The API refused the key (sent {where}). {error}", status);
+        if (status is not null)
+            return new(KeyTestOutcome.WrongAddress, $"The key was accepted (sent {where}), but this URL answered {status}: it is probably not the employee list. " +
+                                                    $"Enter the full address of the employee list. {error}", status);
+        return new(KeyTestOutcome.NoAnswer, error, null);
     }
 
     /// <summary>Turns the JSON into columns and rows. Public for tests.</summary>

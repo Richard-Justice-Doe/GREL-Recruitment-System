@@ -15,7 +15,7 @@ A 401 or 403 now says whether no key was sent or the key was refused. The key ne
 Later the same day (the key was refused in the Authorization header):
 * A refusal now shows **what the API asks for** (its `WWW-Authenticate` header) and **the start of its answer**, with the key blanked out.
 * **`?name`** in the header box (e.g. `?api_key`) sends the key in the address instead of a header.
-* **Find how the API wants the key** (Super Admin): sends the saved key to the saved URL in each common place in turn: `Authorization` (Bearer), `x-api-key`, `api-key`, `apikey`, `x-auth-token`, `x-access-token`, `token`, `?api_key`, `?apikey`, `?key`, `?token`, `?access_token`. It saves the first place the API accepts (any answer but 401/403). If that answer was not a success (e.g. 404), it says the URL is probably not the employee list. The key only ever goes to the saved URL. Test: `EmployeeApiKeyTests` (408 tests pass).
+* **Test the API key** (Super Admin), beside Save: one request with what is on the form (a key typed in, or the saved one when the box is empty), with nothing saved. It answers **the key works** (with how many records came back), **the key was refused** (with the API's reason), or **the key works, but the address is not the employee list**. The key never appears in the answer. (A "find how the API wants the key" button was tried the same day and removed at the user's request.) Test: `EmployeeApiKeyTests` (408 tests pass).
 
 **Files:** `SettingCatalogue` (`EmployeeApi:ApiKey`, `EmployeeApi:KeyHeader`), `EmployeeApiService` (`AuthHeader`, `ClearKeyAsync`, checks on save), `IEmployeeApiClient`/`EmployeeApiClient` (the header), `EmployeeApiController.ClearKey`, `Views/EmployeeApi/Index.cshtml`.
 
@@ -30,6 +30,7 @@ Later the same day (the key was refused in the Authorization header):
 * **"My account"** sits under the person at the top of the sidebar: My profile, My photo, My probation, Job openings, My applications, My audit trail, Change password, Two-step sign-in (candidates: My audit trail and Change password; their other pages are already in their menu). It opens by itself on those pages.
 * **The account menu in the top bar** now has **Sign out** only.
 * **GREL colours** (user's request): the card is a deep GREL green, the person's panel GREL green (#1f6b4a), the calendar pale green with today in GREL green; the initials in the top bar are green too. Gold focus outlines.
+* **Icons beside the group headings** (user's choice), in place of the coloured squares, which were hard to see on the green: My account (person), Recruitment (briefcase), Candidates (people), Onboarding (open door), Employees (ID badge).
 * **Menu groups start closed** (user's request) and open only when clicked; GRSMS remembers each person's choice in their browser. The group holding the current page no longer opens by itself: its heading is highlighted with a gold "You are here".
 * The menu's links and the rules for who sees them are unchanged.
 

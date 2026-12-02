@@ -266,7 +266,7 @@ body {
 .nav-group > summary::-webkit-details-marker { display: none; }
 .nav-group > summary:hover { background: var(--grsms-sidebar-hover); }
 .nav-group > summary:focus-visible { outline: 2px solid var(--grsms-brand); outline-offset: 1px; }
-.nav-group > summary .group-dot { width: 0.65rem; height: 0.65rem; border-radius: 3px; background: var(--group-color); flex: none; }
+.nav-group > summary .group-icon { width: 1rem; text-align: center; font-size: 0.8rem; flex: none; color: inherit; opacity: 0.9; } /* 2 Dec 2026: replaces the dot */
 .nav-group > summary .group-chevron { margin-left: auto; font-size: 0.65rem; transition: transform 0.15s ease; }
 .nav-group[open] > summary .group-chevron { transform: rotate(180deg); }
 .nav-group > summary .group-count { margin-left: auto; }

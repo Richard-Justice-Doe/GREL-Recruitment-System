@@ -112,6 +112,7 @@ public static class SettingCatalogue
     public const string LeaveModule = "Modules:Leave";
     public const string AutoAdvanceModule = "Modules:AutoAdvance";
     public const string BackgroundChecksModule = "Modules:BackgroundChecks";
+    public const string EmployeeApiImportModule = "Modules:EmployeeApiImport"; // 2 Dec 2026: Employee API → Import into Employees
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -229,6 +230,10 @@ public static class SettingCatalogue
         new(BackgroundChecksModule, ModulesGroup, "Background checks (references, police, qualifications, medical)",
             "On = checks are opened when hiring starts and recorded on the hiring case; an offer can be sent while they are still pending, and only a failed check stops it. " +
             "Off = no Background checks tab, no checks are opened, and offers never wait for them. Checks already recorded are kept.", SettingKind.Switch, "true"),
+        new(EmployeeApiImportModule, ModulesGroup, "Import employees from the Employee API",
+            "On = Administration → Employee API shows \"Import into Employees\": people new to GRSMS are added (no email is sent) and the job details of staff already " +
+            "in GRSMS are brought up to date (a new job history line). Off = the Employee API page is a preview only. Employees already imported stay.",
+            SettingKind.Switch, "false"),
         new(AutoAdvanceModule, ModulesGroup, "Move stages on automatically",
             "On = a stage moves to the next by itself once everything it needs is in: an application is shortlisted when the Head of Department agrees with the recruiter's \"shortlist\"; " +
             "interview scores are validated when every panel member who took part has submitted (and quorum is met); an induction closes when every task is verified and the start date has come. " +

@@ -22,7 +22,7 @@ namespace Grsms.Application.Employees;
 /// department or site also moves the user account, as activation does, so what a Head of Department sees follows the
 /// employee. Recruitment records keep their own department.
 /// </summary>
-public class EmployeeService(
+public partial class EmployeeService(
     IEmployeeRepository employees,
     IRepository<EmployeeAssignment> assignments,
     IRepository<Department> departments,
@@ -44,7 +44,8 @@ public class EmployeeService(
     IRepository<ProbationActionEntry> probationSteps,
     EmployeePhotoService photos,
     ProfileCompletionService completion,
-    Leave.LeaveEntitlements leaveDays)
+    Leave.LeaveEntitlements leaveDays,
+    Settings.ISettingsStore settingsStore)
 {
     private const string ConflictMessage = "Someone else updated this employee at the same moment. Please reload the page and try again.";
     public const int MaxImportRows = 2000;
@@ -282,7 +283,7 @@ public class EmployeeService(
         return await RegisterValidAsync(form, ct);
     }
 
-    private async Task<Result<int>> RegisterValidAsync(RegisterEmployeeForm form, CancellationToken ct)
+    private async Task<Result<int>> RegisterValidAsync(RegisterEmployeeForm form, CancellationToken ct, string note = "Registered by HR (hired before GRSMS).")
     {
         var account = await accounts.RegisterStaffAsync(form.FullName, form.Email, form.Phone, form.EmployeeNumber, form.DepartmentId!.Value, form.SiteId!.Value, ct);
         if (!account.Succeeded) return Result.Failure<int>([.. account.Errors]);
@@ -300,7 +301,7 @@ public class EmployeeService(
         {
             EffectiveFrom = e.HireDate, PositionTitle = e.PositionTitle, DepartmentId = e.DepartmentId, SiteId = e.SiteId, GradeId = e.GradeId,
             ReportsToUserId = e.ReportsToUserId, EmploymentType = e.EmploymentType, ContractEndDate = e.ContractEndDate,
-            Source = AssignmentSource.Registration, Note = "Registered by HR (hired before GRSMS).", RecordedByUserId = me.UserId
+            Source = AssignmentSource.Registration, Note = note, RecordedByUserId = me.UserId
         });
         employees.Add(e);
         var saved = await unitOfWork.TrySaveAsync(ConflictMessage, ct);
@@ -402,22 +403,32 @@ public class EmployeeService(
             (form.PositionTitle, form.DepartmentId!.Value, form.SiteId!.Value, form.GradeId, form.ReportsToUserId, form.EmploymentType, form.ContractEndDate))
             return Result.Failure("Nothing changed.");
 
-        if (e.DepartmentId != form.DepartmentId || e.SiteId != form.SiteId)
+        return await ApplyJobChangeAsync(e, open, form.PositionTitle, form.DepartmentId!.Value, form.SiteId!.Value, form.GradeId, form.ReportsToUserId,
+            form.EmploymentType, form.ContractEndDate, form.EffectiveFrom!.Value, form.Note, ct);
+    }
+
+    /// <summary>
+    /// A checked job change: closes the open history line, adds a new one and saves. A change of department or site also moves the
+    /// user account. 2 Dec 2026: shared by "Update job details" and the Employee API import.
+    /// </summary>
+    private async Task<Result> ApplyJobChangeAsync(Employee e, EmployeeAssignment? open, string position, int departmentId, int siteId, int? gradeId,
+        string? reportsTo, EmploymentType type, DateOnly? contractEnd, DateOnly effective, string note, CancellationToken ct)
+    {
+        if (e.DepartmentId != departmentId || e.SiteId != siteId)
         {
-            var moved = await accounts.UpdatePlacementAsync(e.UserId, form.DepartmentId!.Value, form.SiteId!.Value, ct);
+            var moved = await accounts.UpdatePlacementAsync(e.UserId, departmentId, siteId, ct);
             if (!moved.Succeeded) return moved;
         }
-        var effective = form.EffectiveFrom!.Value;
         if (open is not null) open.EffectiveTo = effective > open.EffectiveFrom ? effective.AddDays(-1) : open.EffectiveFrom;
-        await leaveDays.OnGradeChangedAsync(e.Id, e.GradeId, form.GradeId, effective, scope.UserName, ct); // docs/46 §3.3: annual days pro rata
+        await leaveDays.OnGradeChangedAsync(e.Id, e.GradeId, gradeId, effective, scope.UserName, ct); // docs/46 §3.3: annual days pro rata
         (e.PositionTitle, e.DepartmentId, e.SiteId, e.GradeId, e.ReportsToUserId, e.EmploymentType, e.ContractEndDate) =
-            (form.PositionTitle, form.DepartmentId!.Value, form.SiteId!.Value, form.GradeId, form.ReportsToUserId, form.EmploymentType, form.ContractEndDate);
+            (position, departmentId, siteId, gradeId, reportsTo, type, contractEnd);
         e.Version = Guid.NewGuid();
         e.Assignments.Add(new EmployeeAssignment
         {
             EmployeeId = e.Id, EffectiveFrom = effective, PositionTitle = e.PositionTitle, DepartmentId = e.DepartmentId, SiteId = e.SiteId, GradeId = e.GradeId,
             ReportsToUserId = e.ReportsToUserId, EmploymentType = e.EmploymentType, ContractEndDate = e.ContractEndDate,
-            Source = AssignmentSource.Update, Note = form.Note, RecordedByUserId = me.UserId
+            Source = AssignmentSource.Update, Note = note, RecordedByUserId = me.UserId
         });
         return await unitOfWork.TrySaveAsync(ConflictMessage, ct);
     }

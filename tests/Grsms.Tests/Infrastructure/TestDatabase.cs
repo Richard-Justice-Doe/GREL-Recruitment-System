@@ -78,6 +78,7 @@ public sealed class TestDatabase : IDisposable
                 ["Interviews:EnforceQuorum"] = "false", // docs/35: tests that check quorum switch it on themselves
                 // 1 Dec 2026: new functions are off until the Super Admin switches them on; on here so their own tests run.
                 ["Modules:Movements"] = "true", ["Modules:MyTeam"] = "true", ["Modules:UndoWithdrawal"] = "true", ["Modules:Separations"] = "true", ["Modules:Leave"] = "true",
+                ["Modules:EmployeeApiImport"] = "true",
                 ["Backups:Folder"] = Path.Combine(TempFolder, "backups")
             })
             .Build();

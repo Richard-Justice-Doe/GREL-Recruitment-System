@@ -11,7 +11,7 @@ namespace Grsms.Web.Controllers;
 /// the Admin can pull the list and see it as a table (preview only, nothing is stored). The rules live in <see cref="EmployeeApiService"/>.
 /// </summary>
 [Authorize(Policy = Policies.SystemSettings)]
-public class EmployeeApiController(EmployeeApiService api) : AppController
+public class EmployeeApiController(EmployeeApiService api, Grsms.Application.Employees.EmployeeService employees) : AppController
 {
     public IActionResult Index() => ShowPage(null);
 
@@ -54,11 +54,28 @@ public class EmployeeApiController(EmployeeApiService api) : AppController
     [HttpPost]
     public async Task<IActionResult> Pull(CancellationToken ct) => ShowPage(await api.PullAsync(ct));
 
-    private IActionResult ShowPage(EmployeeApiResult? result, EmployeeApiService.KeyTestResult? test = null)
+    /// <summary>
+    /// 2 Dec 2026: "Import into Employees" (Modules in use → "Import employees from the Employee API"). Pulls the list again and adds
+    /// or updates the employees; the rules live in <see cref="Grsms.Application.Employees.EmployeeService.ImportFromApiAsync"/>.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Policy = Policies.ManageEmployees)]
+    public async Task<IActionResult> Import(CancellationToken ct)
+    {
+        if (!employees.MayImportFromApi) return NotFound();
+        var (records, error) = await api.ReadRecordsAsync(Grsms.Application.Employees.EmployeeService.MaxImportRows, ct);
+        var result = error is not null ? Grsms.Application.Employees.EmployeeApiImportResult.Failed(error) : await employees.ImportFromApiAsync(records, ct);
+        return ShowPage(null, import: result);
+    }
+
+    private IActionResult ShowPage(EmployeeApiResult? result, EmployeeApiService.KeyTestResult? test = null,
+        Grsms.Application.Employees.EmployeeApiImportResult? import = null)
     {
         ViewBag.CanManage = api.CanManage;
         ViewBag.Result = result;
         ViewBag.KeyTest = test;
+        ViewBag.CanImport = employees.MayImportFromApi;
+        ViewBag.Import = import;
         return View("Index", api.GetFields());
     }
 }

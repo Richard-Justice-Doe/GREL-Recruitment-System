@@ -4,6 +4,25 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 2 December 2026: Import employees from the Employee API, and every page of the list
+
+**What changed:**
+* **Every page.** GREL's Data Hub sends the employee list 50 at a time, and GRSMS read only the first page. *Pull employees* (and the import) now reads every page. GRSMS works out the next page from what the API says: a *next* link (followed only on the same server, since the key goes with it), or its paging details (`page`, `pageSize`, `total`, `totalPages`, `offset`, at the top or under `meta`/`pagination`). An API that says nothing is asked once for `page=2`; if that brings nothing new, or fails, the first page was the whole list. The preview shows up to 2,000 rows (was 500) and how many pages were read.
+* **Import into Employees** (user's request: no emails; update existing staff too). A new button on *Administration → Employee API*, behind **Modules in use → Import employees from the Employee API** (off by default). People are matched by staff number (the API's `employeeId`):
+  * **New to GRSMS:** registered as in the CSV import. Name, email, department and site (by name or code), position (`jobTitle`), employment type, date joined (`dateEmployed`), probation if the status says so, and line manager (`managerN1` = the manager's employeeId, or an email). An account is created without a password, and **no email is sent**.
+  * **Already in GRSMS:** position, department, site, employment type and line manager are updated with a new job history line ("Updated from the Employee API (Data Hub)."). The account moves with the department. Grade, contract end, name and email are left as they are.
+  * **Left GREL according to the API** (`dateExited`, or a status such as Exited/Terminated): never added, never separated automatically. If still current in GRSMS, they are listed for HR to record the separation.
+  * A wrong row (unknown department or site, no email, a duplicate) is **skipped and listed with the reason**; the others are imported. Fix it and import again. Running the import again with nothing changed does nothing.
+  * Needs *Manage employees*. Nobody can change their own record this way.
+
+**Files:** `SettingCatalogue` (`Modules:EmployeeApiImport`), `EmployeeApiService` (paging, `ReadRecordsAsync`, `ToRecords`, `SetQuery`), `EmployeeService.ApiImport.cs` (new: `ImportFromApiAsync`, `ApiEmployee`), `EmployeeService` (partial; job change shared as `ApplyJobChangeAsync`), `EmployeeApiController.Import`, `Views/EmployeeApi/Index.cshtml`, docs/23.
+
+**Checked:** `EmployeeApiImportTests` and `EmployeeApiPagingTests` (new); the full suite passes (416 tests).
+
+**To do after deploying:** switch on *Import employees from the Employee API* in System settings → Modules in use.
+
+---
+
 ## 2 December 2026: Employee API key
 
 **What changed:** GREL's employee API answered **401 Unauthorized**, because GRSMS sent no key. *Administration → Employee API* now has:

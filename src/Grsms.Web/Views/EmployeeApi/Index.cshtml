@@ -7,12 +7,14 @@
     var canManage = ViewBag.CanManage == true;
     var result = ViewBag.Result as EmployeeApiResult;
     var urlSet = Model.Any(r => r.Definition.Key == SettingCatalogue.EmployeeApiUrl && r.HasValue);
+    var canImport = ViewBag.CanImport == true;
 }
 
 <div class="page-header">
     <div>
         <h1>Employee API</h1>
-        <p>Pull the employee list from GREL's employee API and look at it here. This is a <strong>preview</strong>: nothing is saved in GRSMS.</p>
+        <p>Pull the employee list from GREL's employee API and look at it here. <strong>Pull employees</strong> is a preview: nothing is saved in GRSMS.
+            @if (canImport) { <text><strong>Import into Employees</strong> adds and updates the employee records.</text> }</p>
     </div>
 </div>
 
@@ -96,15 +98,62 @@
             </form>
         }
         <hr />
-        <form asp-action="Pull" method="post">
-            <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form asp-action="Pull" method="post">
+                <button type="submit" class="btn btn-outline-primary" disabled="@(!urlSet)"><i class="fa-solid fa-cloud-arrow-down me-1"></i>Pull employees</button>
+            </form>
+            @if (canImport)
+            {
+                @* 2 Dec 2026: Modules in use → "Import employees from the Employee API". *@
+                <form asp-action="Import" method="post">
+                    <button type="submit" class="btn btn-outline-success" disabled="@(!urlSet)"
+                            data-confirm="Import the list into Employees? People new to GRSMS are added (no email is sent) and the job details of staff already in GRSMS are brought up to date.">
+                        <i class="fa-solid fa-file-import me-1"></i>Import into Employees
+                    </button>
+                </form>
+            }
             @if (!urlSet)
             {
-                <span class="small text-body-secondary ms-2">Save the URL first.</span>
+                <span class="small text-body-secondary">Save the URL first.</span>
             }
-        </form>
+        </div>
     </div>
 </div>
+
+@if (ViewBag.Import is Grsms.Application.Employees.EmployeeApiImportResult import)
+{
+    if (import.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert" id="import-result"><i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Nothing was imported.</strong> @import.Error</div>
+    }
+    else
+    {
+        <div class="card glass mb-3" id="import-result">
+            <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">Import into Employees</h2>
+                <p class="mb-2">
+                    <strong>@import.Added</strong> added · <strong>@import.Updated</strong> updated · <strong>@import.Unchanged</strong> already up to date ·
+                    <strong>@import.Skipped.Count</strong> skipped.
+                    <a asp-controller="Employees" asp-action="Index" class="ms-1">Open Employees</a>
+                </p>
+                @if (import.Notes.Count > 0)
+                {
+                    <div class="alert alert-warning small">
+                        <strong>For HR to look at</strong> (GRSMS does not change these by itself):
+                        <ul class="mb-0">@foreach (var n in import.Notes) { <li>@n</li> }</ul>
+                    </div>
+                }
+                @if (import.Skipped.Count > 0)
+                {
+                    <div class="alert alert-secondary small mb-0">
+                        <strong>Skipped</strong>: fix these (in GRSMS or in the Data Hub) and import again; the others are already done.
+                        <ul class="mb-0">@foreach (var s in import.Skipped) { <li>@s</li> }</ul>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
 
 @if (result is not null)
 {
@@ -121,7 +170,7 @@
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
                     <h2 class="h6 text-uppercase text-body-secondary mb-0">Employees returned: @result.TotalRows</h2>
-                    <span class="small text-body-secondary">HTTP @result.StatusCode · @result.ElapsedMs ms</span>
+                    <span class="small text-body-secondary">HTTP @result.StatusCode · @(result.Pages == 1 ? "1 page" : result.Pages + " pages") · @result.ElapsedMs ms</span>
                 </div>
                 @if (result.TotalRows > result.Rows.Count)
                 {

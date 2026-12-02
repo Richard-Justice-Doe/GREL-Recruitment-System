@@ -20,7 +20,16 @@
 @inject Grsms.Application.Employees.MovementService Movements
 @inject Grsms.Application.Employees.SeparationService Separations
 @inject Grsms.Application.Leave.LeaveService LeaveService
+@inject Grsms.Application.Employees.EmployeePhotoService Photos
 @{
+    // 2 Dec 2026 (sidebar redesign): the person at the top (photo or initials, name, email) and their own pages under it.
+    var fullName = User.FindFirst(AppClaimsPrincipalFactory.FullNameClaim)?.Value ?? User.Identity?.Name ?? "";
+    var email = User.Identity?.Name ?? "";
+    var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    var isCandidate = User.IsInRole(Roles.Candidate);
+    var myEmployee = isCandidate ? null : await Photos.MineAsync();
+    var hasPhoto = myEmployee is not null && await Photos.HasPhotoAsync(myEmployee);
+
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
@@ -55,6 +64,16 @@
     var flat = !isStaff || recruitmentLinks + candidateLinks + onboardingLinks + employeeLinks + otherLinks <= 7;
 
     var current = MenuMap.For(controller, action)?.Group;
+    // 2 Dec 2026: the person's own pages (they moved here from the account menu in the top bar, which keeps Sign out only).
+    var onMyPage = controller is "Profile" or "MyPhoto" or "MyProbation" or "MyAuditTrail" || (controller == "Account" && action is "ChangePassword" or "TwoStep")
+                   || (!isCandidate && controller is "MyApplications" or "Careers");
+    string MyActive(bool on) => on ? "active" : "";
+
+    // The month calendar at the bottom (GMT, Ghana's time), Sunday first.
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var monthStart = new DateOnly(today.Year, today.Month, 1);
+    var lead = (int)monthStart.DayOfWeek;
+    var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
     // Every screen listed on the Administration page (one list, in AdministrationController).
     var inAdmin = controller == "Administration" || Grsms.Web.Controllers.AdministrationController.ScreenFor(controller, action) is not null;
 
@@ -84,12 +103,48 @@
         flat || !groupOpen ? Microsoft.AspNetCore.Html.HtmlString.Empty : new Microsoft.AspNetCore.Html.HtmlString("</details>");
 }
 <aside class="sidebar" aria-label="Main menu">
-    <a class="brand" asp-controller="Home" asp-action="Index">
-        <span class="brand-mark brand-logo"><img src="~/images/grel-mark.png" alt="GREL" /></span>
-        <span>GREL Recruitment<small>Hire · Onboard · Grow</small></span>
-    </a>
+    @* 2 Dec 2026 (sidebar redesign): the person at the top, on the teal panel. *@
+    <div class="sidebar-profile">
+        <a class="brand" asp-controller="Home" asp-action="Index">
+            <span class="brand-mark brand-logo"><img src="~/images/grel-mark.png" alt="GREL" /></span>
+            <span>GREL Recruitment</span>
+        </a>
+        <a class="profile-avatar" asp-controller="@(myEmployee is not null ? "MyPhoto" : "Profile")" asp-action="Index"
+           title="@(myEmployee is not null ? "Change my photo" : "My profile")">
+            @if (hasPhoto)
+            {
+                <img src="@Url.Action("Photo", "MyPhoto")" alt="" />
+            }
+            else
+            {
+                <span>@initials</span>
+            }
+        </a>
+        <div class="profile-name">@fullName</div>
+        <div class="profile-email">@email</div>
+    </div>
 
     <nav class="nav flex-column">
+        @* The person's own pages (2 Dec 2026: moved here from the account menu in the top bar, which keeps Sign out). *@
+        <details class="nav-group group-me" data-nav-group="me" data-nav-current="@(onMyPage ? "yes" : "no")" @(onMyPage ? "open" : "")>
+            <summary><span class="group-dot" aria-hidden="true"></span> My account <i class="fa-solid fa-chevron-down group-chevron" aria-hidden="true"></i></summary>
+            @if (!isCandidate)
+            {
+                <a class="nav-link @MyActive(controller == "Profile")" asp-controller="Profile" asp-action="Index"><i class="fa-regular fa-id-card"></i> My profile</a>
+                <a class="nav-link @MyActive(controller == "MyPhoto")" asp-controller="MyPhoto" asp-action="Index"><i class="fa-regular fa-image"></i> My photo</a>
+                <a class="nav-link @MyActive(controller == "MyProbation")" asp-controller="MyProbation" asp-action="Index"><i class="fa-solid fa-seedling"></i> My probation</a>
+                <a class="nav-link @MyActive(controller == "Careers")" asp-controller="Careers" asp-action="Index"><i class="fa-solid fa-magnifying-glass"></i> Job openings</a>
+                <a class="nav-link @MyActive(controller == "MyApplications")" asp-controller="MyApplications" asp-action="Index"><i class="fa-regular fa-paper-plane"></i> My applications</a>
+            }
+            <a class="nav-link @MyActive(controller == "MyAuditTrail")" asp-controller="MyAuditTrail" asp-action="Index"><i class="fa-solid fa-clock-rotate-left"></i> My audit trail</a>
+            <a class="nav-link @MyActive(controller == "Account" && action == "ChangePassword")" asp-controller="Account" asp-action="ChangePassword"><i class="fa-solid fa-key"></i> Change password</a>
+            @if (!isCandidate)
+            {
+                <a class="nav-link @MyActive(controller == "Account" && action == "TwoStep")" asp-controller="Account" asp-action="TwoStep"><i class="fa-solid fa-shield-halved"></i> Two-step sign-in</a>
+            }
+        </details>
+        <hr class="sidebar-divider" aria-hidden="true" />
+
         <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">
             <i class="fa-solid fa-house"></i> Home
         </a>
@@ -291,6 +346,24 @@
     </nav>
 
     <div class="sidebar-footer">
-        <div class="powered-by">GREL · Recruitment &amp; Selection</div>
+        @* 2 Dec 2026: this month at a glance, today marked (hidden on short screens, site.css). *@
+        <div class="sidebar-calendar" aria-label="Calendar for @today.ToString("MMMM yyyy")">
+            <div class="cal-today">@today.ToString("ddd, MMM d")</div>
+            <div class="cal-month">@today.ToString("MMMM yyyy")</div>
+            <div class="cal-grid" role="presentation">
+                @foreach (var d in new[] { "S", "M", "T", "W", "T", "F", "S" })
+                {
+                    <span class="cal-head">@d</span>
+                }
+                @for (var i = 0; i < lead; i++)
+                {
+                    <span></span>
+                }
+                @for (var day = 1; day <= daysInMonth; day++)
+                {
+                    <span class="@(day == today.Day ? "cal-now" : "")" @(day == today.Day ? "aria-current=date" : "")>@day</span>
+                }
+            </div>
+        </div>
     </div>
 </aside>

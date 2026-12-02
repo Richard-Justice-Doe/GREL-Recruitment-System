@@ -29,7 +29,12 @@ public enum AiFeature
     [Display(Name = "Knowledge base answers")] KnowledgeAnswer,
     [Display(Name = "Document type check")] DocumentCheck,
     [Display(Name = "Connection test")] ConnectionTest,
-    [Display(Name = "Probation objectives")] ProbationPlan // 17 Nov 2026
+    [Display(Name = "Probation objectives")] ProbationPlan, // 17 Nov 2026
+    // 2 Dec 2026 (AI in the ATS, user's decisions: advisory only, summaries automatic). Added at the end: the number is stored.
+    [Display(Name = "CV match summaries for every application")] CvSummaryAuto,
+    [Display(Name = "\"AI disagrees\" flag on automatic rejections")] AtsAiDisagrees,
+    [Display(Name = "Reading scanned CVs")] CvScanReading,
+    [Display(Name = "Shortlist suggestions")] ShortlistSuggestion
 }
 
 public static class AiFeatures
@@ -41,7 +46,8 @@ public static class AiFeatures
 
     /// <summary>Features that send personal data (CVs, interview comments, a person's status, ID images) to the provider.</summary>
     public static bool SendsPersonalData(AiFeature f) =>
-        f is AiFeature.InterviewSummary or AiFeature.CvSummary or AiFeature.CvReading or AiFeature.OnboardingAssistant or AiFeature.DocumentCheck;
+        f is AiFeature.InterviewSummary or AiFeature.CvSummary or AiFeature.CvReading or AiFeature.OnboardingAssistant or AiFeature.DocumentCheck
+            or AiFeature.CvSummaryAuto or AiFeature.CvScanReading or AiFeature.ShortlistSuggestion;
 
     /// <summary>What each feature sends, shown next to its switch.</summary>
     public static string WhatIsSent(AiFeature f) => f switch
@@ -57,6 +63,10 @@ public static class AiFeatures
         AiFeature.KnowledgeAnswer => "The question and the matching sections of GREL's policy documents.",
         AiFeature.DocumentCheck => "Images of uploaded ID documents and certificates.",
         AiFeature.ProbationPlan => "The job title, department, job description, requirements and the probation dates. No personal data.",
+        AiFeature.CvSummaryAuto => "The CV text and ATS results of EVERY application, summarised in the background as it arrives (needs \"CV match summaries\" on too). Advisory: never changes a score or a status.",
+        AiFeature.AtsAiDisagrees => "Nothing more: it compares the CV match summaries already made with the ATS's automatic rejections, and flags a rejected applicant the AI rates Strong. HR still decides.",
+        AiFeature.CvScanReading => "The CV FILE itself (PDF or picture, up to 5 MB) of an application whose CV has no readable text (a scan or photo), to turn it into text. GRSMS's own rules then score it as usual.",
+        AiFeature.ShortlistSuggestion => "For one vacancy, when a Recruitment Officer asks: up to 40 applications under review, WITHOUT names (\"A1\", \"A2\"…): ATS results, education, years of experience and the CV match summary (or the start of the CV). The AI suggests shortlist or not with a reason; the Recruitment Officer accepts or ignores each one.",
         _ => "A short test message."
     };
 }

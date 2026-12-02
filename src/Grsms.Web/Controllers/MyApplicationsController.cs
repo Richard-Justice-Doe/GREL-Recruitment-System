@@ -195,9 +195,10 @@ public class MyApplicationsController(ApplicationService applications, Applicati
     }
 
     /// <param name="id">The advert number, e.g. ADV-2026-0001.</param>
-    public async Task<IActionResult> Apply(string id, CancellationToken ct)
+    public async Task<IActionResult> Apply(string id, [FromServices] Application.Applications.AtsService ats, CancellationToken ct)
     {
         var result = await applications.GetApplyFormAsync(id, ct);
+        ViewBag.AiNotice = await ats.AiReadsApplicationsAsync(ct); // AI-6 (2 Dec 2026)
         if (result.Succeeded) return View(result.Value);
 
         Fail(result);
@@ -208,8 +209,9 @@ public class MyApplicationsController(ApplicationService applications, Applicati
     }
 
     [HttpPost]
-    public async Task<IActionResult> Apply(ApplyFormDto form, CancellationToken ct)
+    public async Task<IActionResult> Apply(ApplyFormDto form, [FromServices] Application.Applications.AtsService ats, CancellationToken ct)
     {
+        ViewBag.AiNotice = await ats.AiReadsApplicationsAsync(ct); // AI-6 (2 Dec 2026)
         if (ModelState.IsValid)
         {
             var result = await applications.ApplyAsync(form, ct);

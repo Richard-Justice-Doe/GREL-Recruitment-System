@@ -98,6 +98,12 @@
                     <i class="fa-solid fa-paper-plane me-1"></i>Send application
                 </button>
                 <p class="small text-body-secondary mt-2 mb-0">You can apply once for each vacancy. A copy of your profile and documents is kept with the application.</p>
+                @if (ViewBag.AiNotice == true)
+                {
+                    @* AI-6 (2 Dec 2026): shown only while an AI feature reads applications *@
+                    <p class="small text-body-secondary mt-2 mb-0" id="ai-notice"><i class="fa-solid fa-robot me-1" aria-hidden="true"></i>GREL may use AI to help read
+                        applications, for example to summarise how a CV matches the job. AI never decides: a member of GREL's recruitment team makes every decision.</p>
+                }
             </div>
         </form>
     </div>

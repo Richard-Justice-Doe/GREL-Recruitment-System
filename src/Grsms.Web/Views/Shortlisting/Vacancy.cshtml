@@ -9,6 +9,7 @@
         ShortlistRecommendation.DoNotShortlist => "badge-soft-danger",
         _ => "badge-soft-secondary"
     };
+    var ai = ViewBag.AiSuggestions as Grsms.Application.Ai.ShortlistSuggestionPanel; // AI-5 (2 Dec 2026): null when off
 }
 
 <div class="page-header">
@@ -25,6 +26,15 @@
                 <input type="hidden" name="vacancyId" value="@Model.VacancyId" />
                 <button type="submit" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate me-1"></i>Re-run screening</button>
             </form>
+            @if (ai is { CanGenerate: true })
+            {
+                <form asp-action="SuggestWithAi" method="post">
+                    <input type="hidden" name="vacancyId" value="@Model.VacancyId" />
+                    <button type="submit" class="btn btn-outline-primary" title="The AI suggests shortlist or not for the applications waiting for a recommendation. Nothing changes until you use a suggestion.">
+                        <i class="fa-solid fa-robot me-1"></i>@(ai.CreatedAt is null ? "Suggest with AI" : "Suggest again with AI")
+                    </button>
+                </form>
+            }
             <form asp-action="SendToHod" method="post">
                 <input type="hidden" name="vacancyId" value="@Model.VacancyId" />
                 <button type="submit" class="btn btn-primary" disabled="@(Model.AwaitingHod == 0)">
@@ -110,6 +120,24 @@
                         <td>
                             <span class="badge rounded-pill @RecCss(r.RecruiterRecommendation)">@r.RecruiterRecommendation.DisplayName()</span>
                             @if (r.RecruiterNote is not null) { <div class="small text-body-secondary">@r.RecruiterNote</div> }
+                            @if (ai?.ByApplication.GetValueOrDefault(r.ApplicationId) is { } s && r.CanRecommend)
+                            {
+                                @* AI-5: advisory; "Use" records an ordinary recommendation in the reviewer's own name *@
+                                var rec = s.Suggestion == Grsms.Application.Ai.ShortlistAdvice.Shortlist ? ShortlistRecommendation.Shortlist : ShortlistRecommendation.DoNotShortlist;
+                                <div class="small border rounded-2 p-2 mt-1 bg-body-tertiary">
+                                    <i class="fa-solid fa-robot me-1" aria-hidden="true"></i><span class="text-body-secondary">AI suggests (#@s.Rank):</span>
+                                    <strong>@rec.DisplayName()</strong>. @s.Reason
+                                    @if (r.RecruiterRecommendation != rec)
+                                    {
+                                        <form asp-action="Recommend" asp-route-id="@r.ApplicationId" method="post" class="mt-1">
+                                            <input type="hidden" name="vacancyId" value="@Model.VacancyId" />
+                                            <input type="hidden" name="recommendation" value="@rec" />
+                                            <input type="hidden" name="note" value="@($"AI suggestion accepted: {s.Reason}")" />
+                                            <button type="submit" class="btn btn-sm btn-outline-primary py-0">Use this suggestion</button>
+                                        </form>
+                                    }
+                                </div>
+                            }
                         </td>
                         <td>
                             <span class="badge rounded-pill @RecCss(r.HodRecommendation)">@r.HodRecommendation.DisplayName()</span>

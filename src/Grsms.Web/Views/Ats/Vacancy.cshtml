@@ -114,6 +114,15 @@
                             <partial name="_AtsClassification" model="r.Classification" />
                         </div>
                         <div class="small" style="white-space: pre-line">@r.RejectionReason</div>
+                        @if (r.AiDisagrees)
+                        {
+                            @* AI-3 (2 Dec 2026): advisory only; HR still confirms or overrides *@
+                            <div class="alert alert-warning small py-2 px-3 mt-2 mb-0" role="note">
+                                <i class="fa-solid fa-robot me-1" aria-hidden="true"></i><strong>AI disagrees: worth a second look.</strong>
+                                The AI rates this CV a <strong>strong</strong> match@(r.AiStrengths is { Count: > 0 } st ? $": {string.Join("; ", st)}" : ".")
+                                Open the application to read the CV. You decide.
+                            </div>
+                        }
                         @if (r.CanDecide)
                         {
                             <div class="d-flex flex-wrap gap-2 mt-2">
@@ -155,6 +164,10 @@
                             <th>Applicant</th>
                             <th class="text-end">Overall</th>
                             <th>Band</th>
+                            @if (Model.AiShown)
+                            {
+                                <th title="The AI's reading of the CV against the vacancy. Advisory: it never changes the score or the status.">AI view</th>
+                            }
                             <th class="text-end" title="Education (weight @s.EducationWeight%)">Edu.</th>
                             <th class="text-end" title="Experience (weight @s.ExperienceWeight%)">Exp.</th>
                             <th class="text-end" title="Skills (weight @s.SkillsWeight%)">Skills</th>
@@ -174,6 +187,19 @@
                                 </td>
                                 <td class="text-end fw-semibold" data-order="@(r.Overall ?? -1)">@(r.Overall is int o ? $"{o}%" : "—")</td>
                                 <td><partial name="_AtsClassification" model="r.Classification" /></td>
+                                @if (Model.AiShown)
+                                {
+                                    @* AI-2 (2 Dec 2026): sortable (Strong first), the summary on hover; advisory only *@
+                                    <td data-order="@(r.AiFit switch { Grsms.Application.Ai.CvFit.Strong => 3, Grsms.Application.Ai.CvFit.Possible => 2, Grsms.Application.Ai.CvFit.Weak => 1, _ => 0 })"
+                                        title="@(r.AiSummary is null ? "Not summarised yet" : r.AiSummary + (r.AiMissing is { Count: > 0 } m ? " Missing: " + string.Join("; ", m) : ""))">
+                                        @if (r.AiFit is { } fit)
+                                        {
+                                            <span class="badge rounded-pill @(fit switch { Grsms.Application.Ai.CvFit.Strong => "text-bg-success", Grsms.Application.Ai.CvFit.Possible => "text-bg-info", _ => "text-bg-secondary" })">@fit</span>
+                                            @if (r.AiDisagrees) { <i class="fa-solid fa-triangle-exclamation text-warning ms-1" title="AI disagrees with the automatic rejection"></i> }
+                                        }
+                                        else { <span class="text-body-secondary small">—</span> }
+                                    </td>
+                                }
                                 <td class="text-end">@(r.Education?.ToString() ?? "—")</td>
                                 <td class="text-end">@(r.Experience?.ToString() ?? "—")</td>
                                 <td class="text-end">@(r.Skills?.ToString() ?? "—")</td>
@@ -185,7 +211,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="small text-body-secondary px-2 mb-2 mt-2">Sub-scores are percentages. Overall = Education × @s.EducationWeight% + Experience × @s.ExperienceWeight% + Skills × @s.SkillsWeight% + Certifications × @s.CertificationWeight%. Open an application for its full breakdown.</p>
+                <p class="small text-body-secondary px-2 mb-2 mt-2">Sub-scores are percentages. Overall = Education × @s.EducationWeight% + Experience × @s.ExperienceWeight% + Skills × @s.SkillsWeight% + Certifications × @s.CertificationWeight%. Open an application for its full breakdown.@(Model.AiShown ? " AI view: the AI's reading of the CV (Strong, Possible, Weak); hover for its summary. It is advice only and never changes the score or the status." : "")</p>
             </div>
         </div>
     </div>

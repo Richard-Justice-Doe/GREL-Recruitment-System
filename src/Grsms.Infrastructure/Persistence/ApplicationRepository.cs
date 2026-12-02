@@ -116,6 +116,35 @@ public class ApplicationRepository(ApplicationDbContext context) : Repository<Jo
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<int>> AwaitingAiCvSummaryAsync(int max, int maxFailures, CancellationToken ct = default)
+    {
+        const string record = "JobApplication";
+        var summary = Domain.Ai.AiFeature.CvSummary;
+        var failed = new[] { Domain.Ai.AiOutcome.Failed, Domain.Ai.AiOutcome.BadAnswer };
+        return await Db.JobApplications.AsNoTracking()
+            .Where(a => (a.Status == ApplicationStatus.Submitted || a.Status == ApplicationStatus.UnderReview || a.Status == ApplicationStatus.AutoRejected)
+                        && a.CvText != null
+                        && !Db.AiInsights.Any(i => i.RecordType == record && i.RecordId == a.Id && i.Feature == summary)
+                        && Db.AiRequestLogs.Count(l => l.RecordType == record && l.RecordId == a.Id && l.Feature == summary && failed.Contains(l.Outcome)) < maxFailures)
+            .OrderBy(a => a.SubmittedAt).Select(a => a.Id).Take(max).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> AwaitingAiCvScanAsync(int max, int maxAttempts, long maxBytes, CancellationToken ct = default)
+    {
+        const string record = "JobApplication";
+        var feature = Domain.Ai.AiFeature.CvScanReading;
+        var tried = new[] { Domain.Ai.AiOutcome.Success, Domain.Ai.AiOutcome.Failed, Domain.Ai.AiOutcome.BadAnswer };
+        return await Db.JobApplications.AsNoTracking()
+            .Where(a => (a.Status == ApplicationStatus.Submitted || a.Status == ApplicationStatus.UnderReview || a.Status == ApplicationStatus.AutoRejected)
+                        && a.CvText == null
+                        && Db.Attachments.Any(f => f.OwnerType == record && f.OwnerId == a.Id && f.Category == Domain.Documents.AttachmentCategory.Cv
+                                                   && f.SizeBytes <= maxBytes
+                                                   && (f.OriginalFileName.ToLower().EndsWith(".pdf") || f.OriginalFileName.ToLower().EndsWith(".jpg")
+                                                       || f.OriginalFileName.ToLower().EndsWith(".jpeg") || f.OriginalFileName.ToLower().EndsWith(".png")))
+                        && Db.AiRequestLogs.Count(l => l.RecordType == record && l.RecordId == a.Id && l.Feature == feature && tried.Contains(l.Outcome)) < maxAttempts)
+            .OrderBy(a => a.SubmittedAt).Select(a => a.Id).Take(max).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlySet<string>> HiredApplicantsAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default)
     {
         var ids = userIds.ToList();

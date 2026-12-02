@@ -55,6 +55,7 @@ builder.Services.AddMemoryCache(); // docs/32: the badges are kept per user for 
 
 // Background job: every hourly date-driven job (vacancy closing, adverts, offer expiry, reminders, surveys; Workers/ScheduledJobsWorker.cs).
 builder.Services.AddHostedService<ScheduledJobsWorker>();
+builder.Services.AddHostedService<AiScreeningWorker>(); // 2 Dec 2026 (AI-1): AI CV match summaries of new applications, when switched on
 
 // Relative folders for saved emails (used until SMTP is configured) and uploaded files are placed
 // inside the application folder.

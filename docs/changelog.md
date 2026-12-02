@@ -4,6 +4,38 @@ Work done outside the numbered phases, newest first. Each entry says what change
 
 ---
 
+## 2 December 2026: New sidebar; personal pages under "My account"
+
+**What changed (user's request, from a reference design):**
+* **The sidebar is a navy card** floating on the page. At the top, on a teal panel: the person's photo in a white ring (initials when there is none; it links to My photo), their name and email. The current page is a light pill joining the page, with curved corners. This month's calendar, with today marked, is at the bottom (hidden on short screens). Dark mode has its own colours.
+* **"My account"** sits under the person at the top of the sidebar: My profile, My photo, My probation, Job openings, My applications, My audit trail, Change password, Two-step sign-in (candidates: My audit trail and Change password; their other pages are already in their menu). It opens by itself on those pages.
+* **The account menu in the top bar** now has **Sign out** only.
+* The menu's links and the rules for who sees them are unchanged.
+
+**Files:** `Views/Shared/_Sidebar.cshtml`, `Views/Shared/_Layout.cshtml`, `wwwroot/css/site.css` (§4b), `OnboardingWebTests` (a flat menu now has one group: My account).
+
+**Checked:** the full suite passes (405). Screenshots taken in light and dark mode, on the Candidates and My profile pages.
+
+---
+
+## 2 December 2026: AI in screening (ATS)
+
+**What changed** (user's decisions: AI advises only, summaries automatic, applicants told; [22 ATS](22-ats-screening.md#7-ai-in-screening-2-december-2026)). Each part has its own switch in AI settings, off by default:
+* **AI-6 Applicant notice:** the application form says GREL may use AI to help read applications and that a person makes every decision. It shows only while an AI feature reads applications.
+* **AI-1 Automatic CV match summaries:** every application at the screening stage is summarised in the background (new `AiScreeningWorker`, every 2 minutes, 20 per run, at most 2 tries each).
+* **AI-2 AI view on the ATS dashboard:** a sortable Strong / Possible / Weak column, with the summary on hover.
+* **AI-3 "AI disagrees":** a held automatic rejection the AI rates Strong is flagged for a second look.
+* **AI-4 Scanned CVs:** the AI writes out the text of a scan or photo CV, and the ATS rules then score it as usual.
+* **AI-5 Shortlist suggestions:** on the shortlisting page, suggestions with a reason, with no names or contact details sent. "Use this suggestion" records an ordinary recommendation in the reviewer's name.
+
+AI never changes a score or a status, rejects or shortlists.
+
+**Files:** `AiFeature` (+4: `CvSummaryAuto`, `AtsAiDisagrees`, `CvScanReading`, `ShortlistSuggestion`), `SettingCatalogue.AiFeaturesBuilt`, `AiSummaryService.RunAutomaticCvSummariesAsync`, new `AiShortlistService`, `AtsService` (`AiReadsApplicationsAsync`, `ReadScannedCvsAsync`, AI view on the board), `IApplicationRepository` (`AwaitingAiCvSummaryAsync`, `AwaitingAiCvScanAsync`), new `Workers/AiScreeningWorker` (`Ai:Background`, `Ai:BackgroundIntervalSeconds`), views `MyApplications/Apply`, `Ats/Vacancy`, `Shortlisting/Vacancy`, `ShortlistingController.SuggestWithAi`.
+
+**Checked:** 5 new tests (AI-1 to AI-6, using the test AI client); the full suite passes (405). No database change: features are stored as text.
+
+---
+
 ## 2 December 2026: Four process rules decided by GREL
 
 **What changed** ([46](46-trust-pass.md) §3):

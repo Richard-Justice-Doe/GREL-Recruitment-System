@@ -13,13 +13,25 @@ namespace Grsms.Web.Controllers;
 /// Actions return to the board, or to the application page when posted from there (<c>returnTo=application</c>).
 /// </summary>
 [Authorize(Policy = Policies.Applications)]
-public class ShortlistingController(ShortlistingService shortlisting) : AppController
+public class ShortlistingController(ShortlistingService shortlisting, Application.Ai.AiShortlistService aiShortlist) : AppController
 {
     /// <param name="id">The vacancy id.</param>
     public async Task<IActionResult> Vacancy(int id, CancellationToken ct)
     {
         var board = await shortlisting.GetBoardAsync(id, ct);
-        return board is null ? NotFound() : View(board);
+        if (board is null) return NotFound();
+        ViewBag.AiSuggestions = await aiShortlist.GetPanelAsync(id, ct); // AI-5 (2 Dec 2026): null when off or not a reviewer
+        return View(board);
+    }
+
+    /// <summary>AI-5 (2 Dec 2026): the AI suggests shortlist or not for the applications waiting for a recommendation. Advisory only.</summary>
+    [HttpPost]
+    public async Task<IActionResult> SuggestWithAi(int vacancyId, CancellationToken ct)
+    {
+        var result = await aiShortlist.SuggestAsync(vacancyId, ct);
+        if (result.Succeeded) Success($"AI suggestions ready for {result.Value} applicant(s). They change nothing until you use them.");
+        else Fail(result);
+        return RedirectToAction(nameof(Vacancy), new { id = vacancyId });
     }
 
     [HttpPost]

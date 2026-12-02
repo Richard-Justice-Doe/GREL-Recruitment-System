@@ -581,7 +581,7 @@ public class OnboardingWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWe
         Assert.Contains("Hiring &amp; offers", ro);
         Assert.DoesNotContain("ATS screening", ro);
         Assert.DoesNotContain("My career", ro);
-        Assert.Contains("My applications", ro);              // under the name menu
+        Assert.Contains("My applications", ro);              // under "My account" in the sidebar (2 Dec 2026)
         Assert.Contains("<details class=\"nav-group", ro);   // grouped: many links
 
         var hod = await SignedInAsync("m.hod@grel.test");
@@ -591,7 +591,9 @@ public class OnboardingWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWe
 
         var panel = await (await SignedInAsync("m.panel@grel.test")).GetStringAsync("/");
         Assert.Contains("Interviews", panel);
-        Assert.DoesNotContain("<details class=\"nav-group", panel); // flat: few links
+        // flat: few links. Only "My account" (their own pages, 2 Dec 2026) is a group.
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(panel, "<details class=\"nav-group").Count);
+        Assert.Contains("<details class=\"nav-group group-me\"", panel);
 
         var admin = await SignedInAsync("m.admin@grel.test");
         Assert.Contains("Administration", await admin.GetStringAsync("/"));

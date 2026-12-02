@@ -190,4 +190,211 @@ public class AiSummaryTests : IAsyncLifetime
             Assert.Contains(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AiRequestLogs.ToListAsync(),
                 l => l.Feature == AiFeature.CvReading && l.Outcome == AiOutcome.Success);
     }
+
+    [Fact]
+    public async Task Ai1_every_application_at_screening_is_summarised_in_the_background_once_switched_on()
+    {
+        // 2 Dec 2026 (AI-1, user's decision: automatic; advisory only). The background job runs with no signed-in user.
+        await Db(async db =>
+        {
+            var app = await db.JobApplications.SingleAsync(a => a.Id == _appId);
+            app.Status = ApplicationStatus.UnderReview;
+            await db.SaveChangesAsync();
+        });
+        _db.Ai.Reply = _ => new AiReply("""
+            {"summary":"Experienced engineer.","fit":"Strong","strengths":["5 years refinery"],"weaknesses":[],"missing_requirements":[],"soft_skills":[]}
+            """, 400, 100, "m");
+
+        // Off (or only the per-application summaries on): nothing is sent, and the application form shows no AI notice.
+        Assert.Equal(0, await Run(s => s.RunAutomaticCvSummariesAsync()));
+        await SwitchOnAsync(AiFeature.CvSummary);
+        Assert.Equal(0, await Run(s => s.RunAutomaticCvSummariesAsync()));
+        Assert.Empty(_db.Ai.Calls);
+
+        // On: summarised once, stored as "GRSMS (AI summary)", the status and score untouched.
+        await SwitchOnAsync(AiFeature.CvSummary, AiFeature.CvSummaryAuto);
+        Assert.Equal(1, await Run(s => s.RunAutomaticCvSummariesAsync()));
+        Assert.Equal(0, await Run(s => s.RunAutomaticCvSummariesAsync())); // already done
+        await Db(async db =>
+        {
+            var insight = await db.AiInsights.SingleAsync(i => i.RecordId == _appId && i.Feature == AiFeature.CvSummary);
+            Assert.Equal("GRSMS (AI summary)", insight.CreatedBy);
+            Assert.Equal(ApplicationStatus.UnderReview, (await db.JobApplications.SingleAsync(a => a.Id == _appId)).Status);
+        });
+
+        // An application whose summary keeps failing is tried twice, then left alone.
+        int second = 0;
+        var kofi = await _db.CreateUserAsync("s.kofi@mail.test", null, Roles.Candidate);
+        await Db(async db =>
+        {
+            var copy = new JobApplication
+            {
+                ApplicationNumber = "APP-S-2", VacancyId = _vacancyId, ApplicantUserId = kofi, Source = ApplicationSource.CareersPage, DivisionId = 2,
+                DepartmentId = Apm, RequestingHodUserId = _hod, FullName = "Kofi Mensah", Email = "kofi@mail.test", Phone = "0240000001",
+                HighestEducation = EducationLevel.Bachelors, Status = ApplicationStatus.Submitted, SubmittedAt = DateTime.UtcNow, StatusChangedAt = DateTime.UtcNow,
+                CvText = "Kofi Mensah. HND Mechanical Engineering."
+            };
+            db.JobApplications.Add(copy);
+            await db.SaveChangesAsync();
+            second = copy.Id;
+        });
+        _db.Ai.Reply = _ => new AiReply("not json", 10, 10, "m");
+        for (var i = 0; i < 3; i++) await Run(s => s.RunAutomaticCvSummariesAsync());
+        await Db(async db => Assert.Equal(2, await db.AiRequestLogs.CountAsync(l => l.RecordId == second && l.Feature == AiFeature.CvSummary)));
+
+        // AI-6: while an AI feature reads applications, the application form says so.
+        using var scope = _db.NewScope();
+        Assert.True(await scope.ServiceProvider.GetRequiredService<AtsService>().AiReadsApplicationsAsync());
+    }
+
+    [Fact]
+    public async Task Ai6_the_application_form_shows_no_AI_notice_while_AI_reads_no_applications()
+    {
+        using (var scope = _db.NewScope())
+            Assert.False(await scope.ServiceProvider.GetRequiredService<AtsService>().AiReadsApplicationsAsync());
+        await SwitchOnAsync(AiFeature.JobDescription); // an AI feature that reads no applications
+        using (var scope = _db.NewScope())
+            Assert.False(await scope.ServiceProvider.GetRequiredService<AtsService>().AiReadsApplicationsAsync());
+    }
+
+    [Fact]
+    public async Task Ai2_and_Ai3_the_board_shows_the_AI_view_and_flags_a_strong_CV_the_rules_rejected()
+    {
+        // 2 Dec 2026 (AI-2, AI-3): advisory only; the held rejection stays for HR to decide.
+        await Db(async db =>
+        {
+            var app = await db.JobApplications.SingleAsync(a => a.Id == _appId);
+            app.Status = ApplicationStatus.AutoRejected;
+            await db.SaveChangesAsync();
+        });
+        await SwitchOnAsync(AiFeature.CvSummary, AiFeature.CvSummaryAuto);
+        _db.Ai.Reply = _ => new AiReply("""
+            {"summary":"Strong process engineer.","fit":"Strong","strengths":["5 years refinery"],"weaknesses":[],"missing_requirements":[],"soft_skills":[]}
+            """, 400, 100, "m");
+        Assert.Equal(1, await Run(s => s.RunAutomaticCvSummariesAsync()));
+
+        _db.CurrentUser.SignInAs(_ro, "s.ro@grel.test", Roles.RecruitmentOfficer);
+        AtsRowDto Row(AtsBoardDto b) => b.Rows.Single(r => r.ApplicationId == _appId);
+        using (var scope = _db.NewScope())
+        {
+            var board = (await scope.ServiceProvider.GetRequiredService<AtsService>().GetBoardAsync(_vacancyId))!;
+            Assert.True(board.AiShown);
+            Assert.Equal((CvFit.Strong, "Strong process engineer.", false), (Row(board).AiFit, Row(board).AiSummary, Row(board).AiDisagrees)); // flag off
+        }
+        await SwitchOnAsync(AiFeature.CvSummary, AiFeature.AtsAiDisagrees);
+        using (var scope = _db.NewScope())
+        {
+            var board = (await scope.ServiceProvider.GetRequiredService<AtsService>().GetBoardAsync(_vacancyId))!;
+            Assert.True(Row(board).AiDisagrees);
+            Assert.Equal(ApplicationStatus.AutoRejected, Row(board).Status); // nothing decided by the AI
+        }
+        // "CV match summaries" off: no AI view at all.
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.AiFeatureKey(AiFeature.CvSummary)] = "false" });
+        using (var scope = _db.NewScope())
+        {
+            var board = (await scope.ServiceProvider.GetRequiredService<AtsService>().GetBoardAsync(_vacancyId))!;
+            Assert.Equal((false, null, false), (board.AiShown, Row(board).AiFit, Row(board).AiDisagrees));
+        }
+    }
+
+    [Fact]
+    public async Task Ai4_a_scanned_CV_is_written_out_by_AI_then_scored_by_the_rules()
+    {
+        // 2 Dec 2026 (AI-4): the AI only writes out the text; GRSMS's own rules score it. Tried at most twice.
+        var kofi = await _db.CreateUserAsync("s.kofi2@mail.test", null, Roles.Candidate);
+        var appId = 0;
+        await Db(async db =>
+        {
+            var a = new JobApplication
+            {
+                ApplicationNumber = "APP-S-3", VacancyId = _vacancyId, ApplicantUserId = kofi, Source = ApplicationSource.CareersPage, DivisionId = 2,
+                DepartmentId = Apm, RequestingHodUserId = _hod, FullName = "Kofi Mensah", Email = "kofi2@mail.test", Phone = "0240000002",
+                HighestEducation = EducationLevel.Bachelors, Status = ApplicationStatus.Submitted, SubmittedAt = DateTime.UtcNow, StatusChangedAt = DateTime.UtcNow
+            };
+            db.JobApplications.Add(a);
+            await db.SaveChangesAsync();
+            appId = a.Id;
+        });
+        using (var scope = _db.NewScope())
+        {
+            using var scan = new MemoryStream("%PDF-1.4\n%scanned image only\n"u8.ToArray());
+            var added = await scope.ServiceProvider.GetRequiredService<Grsms.Application.Documents.AttachmentService>()
+                .AddAsync(Grsms.Domain.Documents.AttachmentOwners.JobApplication, appId, Grsms.Domain.Documents.AttachmentCategory.Cv, "cv-scan.pdf", scan);
+            Assert.True(added.Succeeded, string.Join(" ", added.Errors));
+        }
+        async Task<int> ReadAsync()
+        {
+            using var scope = _db.NewScope();
+            return await scope.ServiceProvider.GetRequiredService<AtsService>().ReadScannedCvsAsync();
+        }
+
+        Assert.Equal(0, await ReadAsync()); // off
+        Assert.Empty(_db.Ai.Calls);
+
+        await SwitchOnAsync(AiFeature.CvScanReading);
+        _db.Ai.Reply = _ => new AiReply("NOT READABLE", 50, 5, "m");
+        Assert.Equal(0, await ReadAsync());
+        Assert.Equal(0, await ReadAsync());
+        Assert.Equal(0, await ReadAsync()); // two tries, then left alone
+        Assert.Equal(2, _db.Ai.Calls.Count);
+        Assert.Equal("application/pdf", Assert.Single(_db.Ai.Calls[0].Call.Files!).MediaType);
+
+        // A fresh upload starts again: delete the attempts (as if a new CV), then a readable answer is scored by the rules.
+        await Db(async db => { db.AiRequestLogs.RemoveRange(db.AiRequestLogs); await db.SaveChangesAsync(); });
+        _db.Ai.Reply = _ => new AiReply("Kofi Mensah\nBSc Chemical Engineering, KNUST, 2015\nProcess Engineer, Tema Oil Refinery, 2016 - present\nSkills: process control", 900, 60, "m");
+        Assert.Equal(1, await ReadAsync());
+        await Db(async db =>
+        {
+            var a = await db.JobApplications.SingleAsync(x => x.Id == appId);
+            Assert.Contains("Tema Oil Refinery", a.CvText);
+            Assert.NotNull(a.CvParsed);
+            Assert.NotNull(a.ScreeningScore); // scored by GRSMS's rules
+        });
+        Assert.Equal(0, await ReadAsync()); // done
+    }
+
+    [Fact]
+    public async Task Ai5_shortlist_suggestions_send_no_names_and_change_nothing_until_used()
+    {
+        // 2 Dec 2026 (AI-5): advisory only; applicants are "A1", "A2"…; only reviewers see the suggestions.
+        await Db(async db =>
+        {
+            var app = await db.JobApplications.SingleAsync(a => a.Id == _appId);
+            app.Status = ApplicationStatus.UnderReview;
+            await db.SaveChangesAsync();
+        });
+        async Task<T> RunShort<T>(Func<AiShortlistService, Task<T>> call)
+        {
+            using var scope = _db.NewScope();
+            return await call(scope.ServiceProvider.GetRequiredService<AiShortlistService>());
+        }
+
+        _db.CurrentUser.SignInAs(_ro, "s.ro@grel.test", Roles.RecruitmentOfficer);
+        Assert.False((await RunShort(s => s.SuggestAsync(_vacancyId))).Succeeded); // switched off
+        Assert.Null(await RunShort(s => s.GetPanelAsync(_vacancyId)));
+
+        await SwitchOnAsync(AiFeature.ShortlistSuggestion);
+        _db.Ai.Reply = _ => new AiReply("""
+            {"suggestions":[{"ref":"A1","suggestion":"Shortlist","reason":"Meets the education and experience requirements."},{"ref":"A9","suggestion":"Shortlist","reason":"Unknown ref."}]}
+            """, 900, 80, "m");
+        var made = await RunShort(s => s.SuggestAsync(_vacancyId));
+        Assert.True(made.Succeeded, string.Join(" ", made.Errors));
+        Assert.Equal(1, made.Value); // the unknown reference is ignored
+        var input = _db.Ai.Calls[^1].Call.Input;
+        Assert.Contains("A1: education", input);
+        Assert.DoesNotContain("Esi", input); // the name is taken out of the CV text too
+        Assert.DoesNotContain("Owusu", input);
+        Assert.Contains("[applicant]. BSc Chemical Engineering", input);
+        Assert.DoesNotContain("esi@mail.test", input);
+
+        var panel = (await RunShort(s => s.GetPanelAsync(_vacancyId)))!;
+        Assert.Equal((1, ShortlistAdvice.Shortlist), (panel.ByApplication[_appId].Rank, panel.ByApplication[_appId].Suggestion));
+        await Db(async db => Assert.Equal(ShortlistRecommendation.None, (await db.JobApplications.SingleAsync(a => a.Id == _appId)).RecruiterRecommendation));
+
+        // The Head of Department gives their own view: no AI suggestions for them.
+        _db.CurrentUser.SignInAs(_hod, "s.hod@grel.test", Roles.HeadOfDepartment);
+        Assert.Null(await RunShort(s => s.GetPanelAsync(_vacancyId)));
+        Assert.False((await RunShort(s => s.SuggestAsync(_vacancyId))).Succeeded);
+    }
 }

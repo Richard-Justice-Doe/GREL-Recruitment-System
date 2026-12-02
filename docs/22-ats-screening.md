@@ -124,6 +124,24 @@ To use it:
 2. IT sets `Ats:Ai:ApiKey` on the server (see [06 Configuration](06-configuration.md#ats-cv-screening-phase-15)).
 3. The Super Admin switches it on in ATS settings. Until the key is set, the switch is locked.
 
+## 7. AI in screening (2 December 2026)
+
+**The rule (GREL's decision): AI advises, people decide.** AI never changes an ATS score, never rejects and never shortlists. The score and the rejection rules stay GRSMS's own, published rules, so an applicant can always be told why. Everything AI produces is labelled as AI and sits beside the human decision.
+
+Each part has its own switch under *Administration → AI settings & usage → AI features*, **all off** until the Super Admin turns them on. The AI settings page says what each one sends to the AI provider.
+
+| Switch | What it does |
+|---|---|
+| **CV match summaries** | The AI's reading of a CV against the vacancy (summary, Strong / Possible / Weak, strengths, weaknesses, missing requirements, soft skills) on the application page, with a button for the Recruitment Officer. It also turns on the **AI view** column on the ATS dashboard (sortable; hover for the summary). |
+| **CV match summaries for every application** | Needs the one above. Every application at the screening stage is summarised in the background, a few minutes after it arrives, so applying never waits for AI. A summary that fails twice is left for the button. |
+| **"AI disagrees" flag on automatic rejections** | A held automatic rejection whose CV the AI rates **Strong** shows *"AI disagrees: worth a second look"* with the AI's reasons. HR still confirms or overrides. This catches CVs that say the right thing in other words. Nothing more is sent to the AI. |
+| **Reading scanned CVs** | A CV that is a scan or photo (PDF, JPEG or PNG up to 5 MB) gives no text, so it can't be scored. With this on, the AI writes out the CV's text in the background, and GRSMS's own rules then score it like any other CV (an automatic rejection is still held for HR). Each CV is tried at most twice. |
+| **Shortlist suggestions** | On a vacancy's shortlisting page, **Suggest with AI** (Recruitment Officers and HR Managers). For up to 40 applications waiting for a recommendation (highest scores first), the AI suggests *shortlist* or *do not shortlist* with a one-line reason. **No names, emails or phone numbers are sent:** applicants are "A1", "A2"…, and their name and contact details are taken out of the CV text. Nothing changes until the reviewer clicks **Use this suggestion**, which records an ordinary recommendation in their own name. The Head of Department doesn't see the suggestions; they give their own view. |
+
+**Applicants are told.** While any of these switches (or CV reading) is on, the application form says: *"GREL may use AI to help read applications … AI never decides: a member of GREL's recruitment team makes every decision."*
+
+**Before switching on:** GREL approves sending CVs to the AI provider under its data-protection rules (Ghana's Data Protection Act, 2012). The cost of every call is in *AI settings & usage*, within the monthly budget.
+
 ## Who can do what
 
 | Action | Super Admin | Recruitment Officer | HR Manager | HOD | MD / HR Admin |

@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<Onboarding.DocumentAiCheckService>(); // docs/36 AI-8
         services.AddScoped<Onboarding.OnboardingJourneyService>(); // G3 guided workflow
         services.AddScoped<Ai.AiSummaryService>(); // docs/36 AI-5
+        services.AddScoped<Ai.AiShortlistService>(); // 2 Dec 2026 (AI-5 of AI in the ATS): shortlist suggestions
         services.AddScoped<Ai.OnboardingAssistantService>(); // docs/36 AI-6
         services.AddScoped<Ai.ProbationPlanDrafter>(); // 17 Nov 2026
         services.AddSingleton<Knowledge.KnowledgeIndexCache>(); // docs/36 AI-7

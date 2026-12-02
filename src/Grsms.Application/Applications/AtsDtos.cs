@@ -43,7 +43,11 @@ public record AtsRowDto(
     int ApplicationId, string ApplicationNumber, string FullName, bool IsInternal, ApplicationStatus Status,
     int? Overall, AtsClassification? Classification, int? Education, int? Experience, int? Skills, int? Certifications,
     bool? MeetsMinimum, IReadOnlyList<string> MissingRequired, IReadOnlyList<string> FailedKnockouts,
-    AtsDecision Decision, string? RejectionReason, string? DecisionNote, string CvReader, bool IsOwn, bool CanDecide);
+    AtsDecision Decision, string? RejectionReason, string? DecisionNote, string CvReader, bool IsOwn, bool CanDecide,
+    // 2 Dec 2026 (AI-2, AI-3): the AI's view from the latest CV match summary, shown beside the score. Advisory only: it never
+    // changes the score or the status. AiDisagrees = rejected automatically but rated Strong by the AI ("worth a second look").
+    Ai.CvFit? AiFit = null, string? AiSummary = null, IReadOnlyList<string>? AiStrengths = null, IReadOnlyList<string>? AiMissing = null,
+    bool AiDisagrees = false);
 
 /// <summary>How many applicants have, and lack, one of the vacancy's requirements ("missing skill analysis").</summary>
 public record RequirementCoverageDto(string Name, RequirementType Type, bool IsRequired, int Have, int Missing);
@@ -66,6 +70,9 @@ public record AtsBoardDto
     public IReadOnlyDictionary<AtsClassification, int> ByBand { get; init; } = new Dictionary<AtsClassification, int>();
 
     public int AwaitingHr { get; init; }
+
+    /// <summary>2 Dec 2026 (AI-2): "CV match summaries" is on, so the AI view column is shown.</summary>
+    public bool AiShown { get; init; }
     public int NotScreened { get; init; }
     public bool IsReviewer { get; init; }
 

@@ -173,6 +173,35 @@ public class AiSummaryService(
         if (!IsRecruiter) return Result.Failure("Only a Recruitment Officer or HR Manager can ask for the summary.");
         if (OffProblem(feature: AiFeature.CvSummary) is { } off) return Result.Failure(off);
         if (string.IsNullOrWhiteSpace(app.CvText)) return Result.Failure("There is no readable CV text for this application.");
+        return await SummariseCvAsync(app, ct);
+    }
+
+    /// <summary>Applications summarised per run of the background job, and the failed attempts after which one is left alone.</summary>
+    public const int AutoBatch = 20, AutoMaxFailures = 2;
+
+    /// <summary>
+    /// 2 Dec 2026 (AI-1, user's decision: automatic): summarises applications at the screening stage that have none yet, oldest
+    /// first, at most <see cref="AutoBatch"/> per run, when both "CV match summaries" and "CV match summaries for every application"
+    /// are on. Run by the background job with no signed-in user (the history says "GRSMS"). Advisory only: nothing else changes.
+    /// Stops at the first problem that would stop the rest too (AI switched off, budget reached). Returns how many were made.
+    /// </summary>
+    public async Task<int> RunAutomaticCvSummariesAsync(CancellationToken ct = default)
+    {
+        if (!ai.IsOn(AiFeature.CvSummary) || !ai.IsOn(AiFeature.CvSummaryAuto)) return 0;
+        using var actor = Common.SystemActor.Begin("GRSMS (AI summary)");
+        var done = 0;
+        foreach (var id in await applications.AwaitingAiCvSummaryAsync(AutoBatch, AutoMaxFailures, ct))
+        {
+            if (await applications.GetByIdAsync(id, ct) is not { CvText: not null } app) continue;
+            var r = await SummariseCvAsync(app, ct);
+            if (r.Succeeded) done++;
+            else if (!ai.IsOn(AiFeature.CvSummary) || r.Errors.Any(e => e.Contains("budget") || e.Contains("switched off"))) break;
+        }
+        return done;
+    }
+
+    private async Task<Result> SummariseCvAsync(JobApplication app, CancellationToken ct)
+    {
         var v = await vacancies.GetWithDetailsAsync(app.VacancyId, ct);
         var ats = app.ReadScreening();
 

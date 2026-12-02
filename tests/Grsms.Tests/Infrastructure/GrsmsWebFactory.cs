@@ -42,6 +42,7 @@ public sealed class GrsmsWebFactory : WebApplicationFactory<Program>
         // The test database is one shared in-memory connection, which must not be used by a
         // background job at the same time as the test. Automatic closing is tested directly instead.
         builder.UseSetting("Vacancies:AutoClose", "false");
+        builder.UseSetting("Ai:Background", "false"); // AI-1's background summaries are run by the tests themselves
         builder.UseSetting("Interviews:EnforceQuorum", "false"); // docs/35: tests that check quorum switch it on themselves
         // 30 Nov 2026: both modules are off for GREL; on here so their own tests run (ModuleSwitchWebTests switches them off).
         builder.UseSetting("Modules:KnowledgeBase", "true");

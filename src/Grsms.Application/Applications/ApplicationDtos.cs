@@ -270,6 +270,19 @@ public interface IApplicationRepository : IRepository<JobApplication>
 
     /// <summary>Which of these people were hired through any application (they are staff now, not in the pool).</summary>
     Task<IReadOnlySet<string>> HiredApplicantsAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// 2 Dec 2026 (AI-1): ids of applications at the screening stage (received, under review, automatically rejected) with CV text
+    /// and no AI CV match summary yet, and fewer than <paramref name="maxFailures"/> failed AI attempts. Oldest first, at most
+    /// <paramref name="max"/>. Ids only (never the CV text).
+    /// </summary>
+    Task<IReadOnlyList<int>> AwaitingAiCvSummaryAsync(int max, int maxFailures, CancellationToken ct = default);
+
+    /// <summary>
+    /// 2 Dec 2026 (AI-4): ids of applications at the screening stage whose CV gave no text (a scan or photo) and whose CV file is a
+    /// PDF, JPEG or PNG of at most <paramref name="maxBytes"/>, tried fewer than <paramref name="maxAttempts"/> times. Oldest first.
+    /// </summary>
+    Task<IReadOnlyList<int>> AwaitingAiCvScanAsync(int max, int maxAttempts, long maxBytes, CancellationToken ct = default);
 }
 
 // ---------------------------------------------------------------- Talent pool (12 November 2026, docs/34 quick win)

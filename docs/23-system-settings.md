@@ -83,6 +83,7 @@ Every function GREL does not use, and **every new function**, has a switch here.
 | Separations | no menu link, Home tasks, *Leaving GREL?* card on My profile or section on employee records, and nobody can record or approve one. Separations already approved still complete on their date. |
 | Background checks (**on** by default: GREL already uses it) | no *Background checks* tab on the hiring case, no checks are opened when hiring starts, and offers never wait for them. Checks already recorded are kept. **On:** since 1 Dec 2026 an offer can be sent while checks are still pending (the page says how many); only a **failed** check stops it. |
 | Import employees from the Employee API | *Administration → Employee API* is a preview only: no *Import into Employees* button. Employees already imported stay. |
+| Employee imports create missing departments | A person whose `departmentName` GRSMS does not have is skipped until HR adds the department. **On:** the Employee API import and a Data Hub file on *Employees → Import* create it (name = `departmentName`, code = `departmentId` or made from the name) in the division set on the Employee API page (default Operations). Departments already created stay. |
 | Move stages on automatically | someone presses the button at each step. **On:** a stage moves to the next by itself once everything it needs is in (below). |
 
 **Move stages on automatically** (1 December 2026). When it is on:

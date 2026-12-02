@@ -49,7 +49,7 @@ public class EmployeeWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebF
         // The menu and the list.
         var list = await hr.GetStringAsync("/Employees");
         Assert.Contains("Register existing employee", list);
-        Assert.Contains("Import from CSV", list);
+        Assert.Contains("Import from Excel or CSV", list);
 
         var created = await hr.PostFormAsync("/Employees/Register", "/Employees/Register", new()
         {
@@ -102,7 +102,7 @@ public class EmployeeWebTests(GrsmsWebFactory factory) : IClassFixture<GrsmsWebF
         // The CSV template.
         var template = await hr.GetAsync("/Employees/ImportTemplate");
         Assert.Equal("text/csv", template.Content.Headers.ContentType!.MediaType);
-        Assert.StartsWith("StaffNumber,FullName,Email", (await template.Content.ReadAsStringAsync()).TrimStart('﻿'));
+        Assert.StartsWith("employeeId,firstName,lastName,fullName,departmentId,departmentName",(await template.Content.ReadAsStringAsync()).TrimStart('﻿'));
 
         // A Recruitment Officer can look, but not register or update.
         var ro = await SignedInAsync("e.ro@grel.test", Roles.RecruitmentOfficer);

@@ -1,0 +1,35 @@
+@* 2 Dec 2026: the result of an import in the Data Hub's format: Administration → Employee API → "Import into Employees",
+   and Employees → Import with a Data Hub file. *@
+@model Grsms.Application.Employees.EmployeeApiImportResult
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger" role="alert" id="import-result"><i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Nothing was imported.</strong> @Model.Error</div>
+}
+else
+{
+    <div class="card glass mb-3" id="import-result">
+        <div class="card-body p-4">
+            <h2 class="h6 text-uppercase text-body-secondary mb-3">Import into Employees</h2>
+            <p class="mb-2">
+                <strong>@Model.Added</strong> added · <strong>@Model.Updated</strong> updated · <strong>@Model.Unchanged</strong> already up to date ·
+                <strong>@Model.Skipped.Count</strong> skipped.
+                <a asp-controller="Employees" asp-action="Index" class="ms-1">Open Employees</a>
+            </p>
+            @if (Model.Notes.Count > 0)
+            {
+                <div class="alert alert-warning small">
+                    <strong>For HR to look at</strong> (GRSMS does not change these by itself):
+                    <ul class="mb-0">@foreach (var n in Model.Notes) { <li>@n</li> }</ul>
+                </div>
+            }
+            @if (Model.Skipped.Count > 0)
+            {
+                <div class="alert alert-secondary small mb-0">
+                    <strong>Skipped</strong>: fix these (in GRSMS or in the Data Hub) and import again; the others are already done.
+                    <ul class="mb-0">@foreach (var s in Model.Skipped) { <li>@s</li> }</ul>
+                </div>
+            }
+        </div>
+    </div>
+}

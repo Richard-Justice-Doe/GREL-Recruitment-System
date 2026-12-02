@@ -52,12 +52,15 @@ public class EmployeeApiImportTests : OnboardingTestBase
             Person("DH-101", "Kofi", "Twice", "k.twice@grel.test", dept, site, "Clerk"));
 
         Assert.Null(result.Error);
-        Assert.Equal((2, 0, 0), (result.Added, result.Updated, result.Unchanged));
-        Assert.Equal(4, result.Skipped.Count);
+        Assert.Equal((3, 0, 0), (result.Added, result.Updated, result.Unchanged));
+        Assert.Equal(3, result.Skipped.Count);
         Assert.Contains(result.Skipped, s => s.StartsWith("Yaw Boateng (DH-102)") && s.Contains("no active department 'No Such Department'"));
         Assert.Contains(result.Skipped, s => s.StartsWith("Efua Asante (DH-103)") && s.Contains("has left GREL"));
-        Assert.Contains(result.Skipped, s => s.StartsWith("Abena Ofori (DH-104)") && s.Contains("no email"));
         Assert.Contains(result.Skipped, s => s.Contains("appears twice"));
+        // No email: added by the employeeId with a placeholder address, and listed for HR.
+        Assert.Contains(result.Notes, s => s.StartsWith("Abena Ofori (DH-104) was added without an email"));
+        var abena = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-104"));
+        Assert.Equal("dh-104@no-email.grsms.invalid", await Db(db => db.Users.Where(u => u.Id == abena.UserId).Select(u => u.Email).SingleAsync()));
 
         var ama = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-100"));
         var kofi = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-101"));
@@ -69,7 +72,7 @@ public class EmployeeApiImportTests : OnboardingTestBase
 
         // They are in the Employees list.
         using var scope = _db.NewScope();
-        Assert.Equal(2, (await scope.ServiceProvider.GetRequiredService<EmployeeService>().SearchAsync(new EmployeeFilter())).TotalCount);
+        Assert.Equal(3, (await scope.ServiceProvider.GetRequiredService<EmployeeService>().SearchAsync(new EmployeeFilter())).TotalCount);
     }
 
     [Fact]
@@ -141,6 +144,118 @@ public class EmployeeApiImportTests : OnboardingTestBase
         var again = await ImportAsync(Person("DH-402", "Kojo", "Mensah", "k.mensah@grel.test", dept, site, "Clerk", type: "Junior"));
         Assert.Equal(1, again.Unchanged);
         Assert.Equal(EmploymentType.Temporary, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-402"))).EmploymentType);
+    }
+
+    [Fact]
+    public async Task People_sharing_an_email_are_all_added_by_their_employeeId_and_never_emailed_at_the_placeholder()
+    {
+        AsHrManager();
+        var (dept, _, site) = await NamesAsync();
+        var mailsBefore = _db.SentEmails().Count;
+
+        var result = await ImportAsync(Person("DH-500", "Ama", "Boakye", "shared@grel.test", dept, site, "Clerk"),
+            Person("DH-501", "Kofi", "Boakye", "shared@grel.test", dept, site, "Clerk"),
+            Person("DH-502", "Esi", "Boakye", "SHARED@grel.test", dept, site, "Clerk"));
+
+        Assert.Empty(result.Skipped);
+        Assert.Equal(3, result.Added);
+        Assert.Equal(2, result.Notes.Count(n => n.Contains("shared with someone earlier")));
+        var emails = await Db(db => db.Users.Where(u => u.StaffNumber!.StartsWith("DH-50")).OrderBy(u => u.StaffNumber).Select(u => u.Email).ToListAsync());
+        Assert.Equal(["shared@grel.test", "dh-501@no-email.grsms.invalid", "dh-502@no-email.grsms.invalid"], emails);
+
+        using var scope = _db.NewScope();
+        await scope.ServiceProvider.GetRequiredService<Grsms.Application.Common.Interfaces.IEmailService>()
+            .SendAsync("dh-501@no-email.grsms.invalid", "Test", "<p>Test</p>");
+        Assert.Equal(mailsBefore, _db.SentEmails().Count);
+    }
+
+    [Fact]
+    public async Task Missing_departments_are_created_only_when_the_switch_is_on()
+    {
+        AsHrManager();
+        var (_, _, site) = await NamesAsync();
+
+        var off = await ImportAsync(Person("DH-600", "Yaw", "Ansah", "y.ansah@grel.test", "TBU Factory", site, "Operator"));
+        Assert.Contains("no active department 'TBU Factory'", Assert.Single(off.Skipped));
+
+        using (var scope = _db.NewScope())
+            await scope.ServiceProvider.GetRequiredService<ISettingsStore>().SaveAsync(new Dictionary<string, string?> { [SettingCatalogue.ImportCreatesDepartmentsModule] = "true" });
+        var on = await ImportAsync(Person("DH-600", "Yaw", "Ansah", "y.ansah@grel.test", "TBU Factory", site, "Operator"),
+            Person("DH-601", "Ama", "Ansah", "a.ansah@grel.test", "TBU Factory", site, "Operator"));
+        Assert.Equal(2, on.Added);
+        Assert.Contains("Department 'TBU Factory' (code TBUFACTORY) was created", Assert.Single(on.Notes)); // once, not per person
+        var dept = await Db(db => db.Departments.SingleAsync(d => d.Name == "TBU Factory"));
+        Assert.Equal("Operations", await Db(db => db.Divisions.Where(d => d.Id == dept.DivisionId).Select(d => d.Name).SingleAsync()));
+        Assert.Equal(dept.Id, (await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-600"))).DepartmentId);
+    }
+
+    [Fact]
+    public async Task A_Data_Hub_file_on_Employees_Import_follows_the_API_rules()
+    {
+        AsHrManager();
+        var (dept, _, site) = await NamesAsync();
+        var csv = string.Join(",", EmployeeService.DataHubColumns) + "\r\n" +
+                  $"DH-700,Kofi,Annan,Kofi Annan,,{dept},,{site},Clerk,Junior,Active,2020-01-15,,,M,hr@grel.test,,,false,\r\n" +
+                  $"DH-701,Esi,Annan,Esi Annan,,No Such Department,,{site},Clerk,Permanent,Active,2020-01-15,,,F,,,,false,e.annan@grel.test\r\n";
+        using var scope = _db.NewScope();
+        var result = await scope.ServiceProvider.GetRequiredService<EmployeeService>()
+            .ImportAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv)));
+
+        Assert.False(result.Succeeded); // the page shows the summary
+        Assert.NotNull(result.DataHub);
+        Assert.Equal(1, result.DataHub!.Added);
+        Assert.Contains("Esi Annan (DH-701)", Assert.Single(result.DataHub.Skipped));
+        var kofi = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "DH-700"));
+        Assert.Equal(EmploymentType.Permanent, kofi.EmploymentType);
+        Assert.Equal("dh-700@no-email.grsms.invalid", await Db(db => db.Users.Where(u => u.Id == kofi.UserId).Select(u => u.Email).SingleAsync())); // not hrEmail
+    }
+
+    /// <summary>A minimal .xlsx as Excel writes it: shared strings, a number, a date-formatted cell and an empty column left out.</summary>
+    private static MemoryStream Workbook(string sheetXml, string sharedXml)
+    {
+        var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Part(string path, string xml)
+            {
+                using var w = new StreamWriter(zip.CreateEntry(path).Open());
+                w.Write(xml);
+            }
+            const string main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            Part("xl/workbook.xml", $"<workbook xmlns=\"{main}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Staff\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+            Part("xl/_rels/workbook.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\" Type=\"x\"/></Relationships>");
+            Part("xl/styles.xml", $"<styleSheet xmlns=\"{main}\"><cellXfs count=\"2\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\"/></cellXfs></styleSheet>");
+            Part("xl/sharedStrings.xml", $"<sst xmlns=\"{main}\">{sharedXml}</sst>");
+            Part("xl/worksheets/sheet1.xml", $"<worksheet xmlns=\"{main}\"><sheetData>{sheetXml}</sheetData></worksheet>");
+        }
+        ms.Position = 0;
+        return ms;
+    }
+
+    [Fact]
+    public async Task An_Excel_workbook_is_imported_like_the_CSV_file()
+    {
+        AsHrManager();
+        var (dept, _, site) = await NamesAsync();
+        string[] strings = ["employeeId", "fullName", "departmentName", "siteName", "jobTitle", "dateEmployed", "email", "Kofi Annan", dept, site, "Clerk", "k.annan@grel.test"];
+        var shared = string.Concat(strings.Select(s => $"<si><t>{System.Security.SecurityElement.Escape(s)}</t></si>"));
+        string S(string cell, int i) => $"<c r=\"{cell}\" t=\"s\"><v>{i}</v></c>";
+        // Row 2: the staff number is a number, the date is an Excel date (43845 = 2020-01-15), column H (email) after an empty G.
+        var sheet = $"<row r=\"1\">{S("A1", 0)}{S("B1", 1)}{S("C1", 2)}{S("D1", 3)}{S("E1", 4)}{S("F1", 5)}{S("H1", 6)}</row>" +
+                    $"<row r=\"2\"><c r=\"A2\"><v>10000001</v></c>{S("B2", 7)}{S("C2", 8)}{S("D2", 9)}{S("E2", 10)}<c r=\"F2\" s=\"1\"><v>43845</v></c>{S("H2", 11)}</row>";
+
+        var rows = Grsms.Application.Common.XlsxReader.ReadFirstSheet(Workbook(sheet, shared));
+        Assert.Equal(["10000001", "Kofi Annan", dept, site, "Clerk", "2020-01-15", "", "k.annan@grel.test"], rows[1]);
+
+        using var scope = _db.NewScope();
+        var result = await scope.ServiceProvider.GetRequiredService<EmployeeService>().ImportExcelAsync(Workbook(sheet, shared));
+        Assert.Equal(1, result.DataHub!.Added);
+        var kofi = await Db(db => db.Employees.SingleAsync(e => e.EmployeeNumber == "10000001"));
+        Assert.Equal(new DateOnly(2020, 1, 15), kofi.HireDate);
+
+        // Not a workbook: a clear message, nothing imported.
+        var junk = await scope.ServiceProvider.GetRequiredService<EmployeeService>().ImportExcelAsync(new MemoryStream("not a zip"u8.ToArray()));
+        Assert.Contains("not an Excel workbook", Assert.Single(junk.Errors));
     }
 
     [Fact]

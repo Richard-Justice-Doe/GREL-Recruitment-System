@@ -441,10 +441,15 @@ public partial class EmployeeService(
 
     private static readonly string[] RequiredColumns = ["StaffNumber", "FullName", "Email", "Position", "Department", "Site", "HireDate"];
 
-    /// <summary>A template with the header row and one example line.</summary>
+    /// <summary>2 Dec 2026: the Data Hub's columns, as the Employee API returns them. The template and the API use the same format.</summary>
+    public static readonly string[] DataHubColumns =
+        ["employeeId", "firstName", "lastName", "fullName", "departmentId", "departmentName", "siteId", "siteName", "jobTitle", "employmentType",
+         "employmentStatus", "dateEmployed", "dateExited", "lastModified", "gender", "hrEmail", "managerN1", "manager", "isManager", "email"];
+
+    /// <summary>A template with the header row and one example line (2 Dec 2026: in the Data Hub's format).</summary>
     public static string ImportTemplate() =>
-        string.Join(",", ImportColumns) + "\r\n" +
-        "GREL-0456,Kwame Boateng,k.boateng@grel.com.gh,0244000000,HR Officer,Human Resources,Head Office,,Permanent,2019-03-01,Active,2019-09-01,,,1988-06-14\r\n";
+        string.Join(",", DataHubColumns) + "\r\n" +
+        "10000456,Kwame,Boateng,Kwame Boateng,,Human Resources,,Head Office,HR Officer,Permanent,Active,2019-03-01,,,M,,10000123,,false,k.boateng@grel.com.gh\r\n";
 
     /// <summary>
     /// Imports existing staff from a CSV file (UTF-8, comma-separated, header row first). Every row is checked first; if any
@@ -456,11 +461,28 @@ public partial class EmployeeService(
         List<string[]> rows;
         using (var reader = new StreamReader(csv, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
             rows = ParseCsv(await reader.ReadToEndAsync(ct));
+        return await ImportRowsAsync(rows, ct);
+    }
+
+    /// <summary>2 Dec 2026: the same import from an Excel workbook (.xlsx): the first worksheet, header row first.</summary>
+    public async Task<EmployeeImportResult> ImportExcelAsync(Stream xlsx, CancellationToken ct = default)
+    {
+        if (!MayManage) return new(0, ["You may not register employees."]);
+        List<string[]> rows;
+        try { rows = XlsxReader.ReadFirstSheet(xlsx); }
+        catch (InvalidDataException e) { return new(0, [e.Message]); }
+        return await ImportRowsAsync(rows, ct);
+    }
+
+    private async Task<EmployeeImportResult> ImportRowsAsync(List<string[]> rows, CancellationToken ct)
+    {
         rows = rows.Where(r => r.Any(c => !string.IsNullOrWhiteSpace(c))).ToList();
         if (rows.Count < 2) return new(0, ["The file has no employees. Use the template: a header row, then one employee per line."]);
         if (rows.Count - 1 > MaxImportRows) return new(0, [$"Import at most {MaxImportRows} employees at a time."]);
 
         var header = rows[0].Select(h => h.Replace(" ", "").Trim()).ToList();
+        // 2 Dec 2026: a file in the Data Hub's format (as the Employee API and its export) follows the API import's rules.
+        if (header.Contains("employeeId", StringComparer.OrdinalIgnoreCase)) return await ImportDataHubFileAsync(header, rows, ct);
         var missing = RequiredColumns.Where(c => !header.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
         if (missing.Count > 0) return new(0, [$"The header row is missing: {string.Join(", ", missing)}. Use the template."]);
         int Col(string name) => header.FindIndex(h => h.Equals(name, StringComparison.OrdinalIgnoreCase));

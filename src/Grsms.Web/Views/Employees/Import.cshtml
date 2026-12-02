@@ -1,4 +1,7 @@
-@* Phase 28 (docs/30): import existing staff from a CSV file. All or nothing: if a row is wrong, nothing is imported. *@
+@* Phase 28 (docs/30): import existing staff from a CSV file.
+   2 Dec 2026: the template is in the Data Hub's format (the Employee API's columns) and follows the API import's rules: matched by
+   employeeId, new people added, staff already in GRSMS updated, a wrong row skipped with the reason. A file in the old GRSMS format
+   (StaffNumber, FullName, Email…) is still accepted, all or nothing as before. *@
 @model EmployeeImportResult
 @{
     ViewData["Title"] = "Import employees";
@@ -6,11 +9,16 @@
 
 <div class="page-header">
     <div>
-        <h1>Import employees from CSV</h1>
-        <p>For bringing GREL's current staff into GRSMS in one go. People hired through GRSMS do not need importing.</p>
+        <h1>Import employees from Excel or CSV</h1>
+        <p>For bringing GREL's current staff into GRSMS in one go, in the same format as the Data Hub's Employee API. People hired through GRSMS do not need importing.</p>
     </div>
     <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
 </div>
+
+@if (Model.DataHub is { } dataHub)
+{
+    <partial name="_EmployeeImportSummary" model="dataHub" />
+}
 
 @if (Model.Errors.Count > 0)
 {
@@ -30,41 +38,43 @@
         <div class="card glass h-100">
             <div class="card-body p-4">
                 <h2 class="h6 text-uppercase text-body-secondary mb-3">1. Fill in the template</h2>
-                <p class="small">Download the template, fill in one employee per line in Excel, then <strong>Save as → CSV UTF-8 (comma delimited)</strong>.</p>
+                <p class="small">Download the template, fill in one employee per line in Excel and save it as an <strong>Excel Workbook (.xlsx)</strong> or <strong>CSV UTF-8</strong>.
+                    In a workbook, the first worksheet is imported; dates can be real Excel dates.
+                    A file exported from <em>Administration → Employee API → Export to CSV</em> can be imported as it is.</p>
                 <a asp-action="ImportTemplate" class="btn btn-sm btn-outline-primary mb-3"><i class="fa-solid fa-download me-1"></i>Download the template</a>
                 <h2 class="h6 text-uppercase text-body-secondary mb-3 mt-2">2. Import it</h2>
                 <form asp-action="Import" method="post" enctype="multipart/form-data">
-                    <input type="file" name="file" accept=".csv,text/csv" class="form-control mb-2" required aria-label="CSV file" />
+                    <input type="file" name="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control mb-2" required aria-label="Excel or CSV file" />
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-file-import me-1"></i>Import</button>
                 </form>
-                <p class="small text-body-secondary mt-3 mb-0">Every row is checked first. If any row is wrong, nothing is imported and the problems are listed by row, so you can fix the file and try again.</p>
+                <p class="small text-body-secondary mt-3 mb-0">Each person is matched by <strong>employeeId</strong>: someone new is added (no email is sent), someone already in GRSMS
+                    has their job details brought up to date. A wrong row is skipped and listed with the reason; the others are imported. Fix it and import the file again.</p>
             </div>
         </div>
     </div>
     <div class="col-xl-7">
         <div class="card glass h-100">
             <div class="card-body p-4">
-                <h2 class="h6 text-uppercase text-body-secondary mb-3">The columns</h2>
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">The columns (the Data Hub's format)</h2>
                 <table class="table table-sm small mb-0">
                     <tbody>
-                    <tr><th>StaffNumber *</th><td>From payroll, e.g. GREL-0456. Must be new.</td></tr>
-                    <tr><th>FullName *</th><td>As on their Ghana Card.</td></tr>
-                    <tr><th>Email *</th><td>Their sign-in. An existing staff account with this address is used.</td></tr>
-                    <tr><th>Phone</th><td></td></tr>
-                    <tr><th>Position *</th><td>e.g. Field Supervisor.</td></tr>
-                    <tr><th>Department *</th><td>The department's name or code, exactly as in GRSMS.</td></tr>
-                    <tr><th>Site *</th><td>The site's name or code.</td></tr>
-                    <tr><th>Grade</th><td>The grade's code or name (Administration → Grades).</td></tr>
-                    <tr><th>EmploymentType</th><td>Permanent (default), Contract, Temporary, Casual, Internship, National Service.</td></tr>
-                    <tr><th>HireDate *</th><td>2019-03-01 or 01/03/2019.</td></tr>
-                    <tr><th>Status</th><td>Active (default) or On probation.</td></tr>
-                    <tr><th>ConfirmationDate</th><td>If known.</td></tr>
-                    <tr><th>ReportsToEmail</th><td>The line manager's email: someone in GRSMS or elsewhere in the file. Empty = the Head of Department.</td></tr>
-                    <tr><th>ContractEndDate</th><td>For contract staff.</td></tr>
-                    <tr><th>DateOfBirth</th><td>Optional, for birthdays (colleagues see only the day and month).</td></tr>
+                    <tr><th>employeeId *</th><td>The staff number. This is what matches the person to GRSMS.</td></tr>
+                    <tr><th>firstName, lastName, fullName *</th><td>fullName, or first and last name.</td></tr>
+                    <tr><th>departmentId, departmentName *</th><td>The department's name (or code). A department GRSMS does not have is created if
+                        <em>Modules in use → Employee imports create missing departments</em> is on; otherwise the person is skipped.</td></tr>
+                    <tr><th>siteId, siteName</th><td>The site's name or code. Empty = the default site set on the Employee API page.</td></tr>
+                    <tr><th>jobTitle *</th><td>e.g. Field Supervisor.</td></tr>
+                    <tr><th>employmentType</th><td>Permanent, Contract, Temporary, Casual, Internship, National Service. Junior / Senior count as Permanent.</td></tr>
+                    <tr><th>employmentStatus</th><td>Active, or Probation. Exited / Terminated… = has left: not added.</td></tr>
+                    <tr><th>dateEmployed *</th><td>2019-03-01 or 01/03/2019.</td></tr>
+                    <tr><th>dateExited</th><td>Filled in = has left GREL: not added (and listed for HR if still current in GRSMS).</td></tr>
+                    <tr><th>managerN1</th><td>The line manager's employeeId (or email). Empty = the Head of Department.</td></tr>
+                    <tr><th>email</th><td>Their sign-in. Without one (or one shared with someone else) they are still added and can sign in once HR enters their own email.</td></tr>
+                    <tr><th>lastModified, gender, hrEmail, manager, isManager</th><td>Read from the Data Hub; not used by the import.</td></tr>
                     </tbody>
                 </table>
-                <p class="small text-body-secondary mt-2 mb-0">* required. At most @EmployeeService.MaxImportRows employees and 2 MB per file. New accounts have no password: each person sets one with <em>Forgot password</em>.</p>
+                <p class="small text-body-secondary mt-2 mb-0">* needed for someone new to GRSMS. At most @EmployeeService.MaxImportRows employees and 2 MB per file.
+                    New accounts have no password: each person sets one with <em>Forgot password</em>.</p>
             </div>
         </div>
     </div>

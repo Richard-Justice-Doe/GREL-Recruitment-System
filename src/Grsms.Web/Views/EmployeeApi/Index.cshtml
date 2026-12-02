@@ -126,37 +126,7 @@
 
 @if (ViewBag.Import is Grsms.Application.Employees.EmployeeApiImportResult import)
 {
-    if (import.Error is not null)
-    {
-        <div class="alert alert-danger" role="alert" id="import-result"><i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Nothing was imported.</strong> @import.Error</div>
-    }
-    else
-    {
-        <div class="card glass mb-3" id="import-result">
-            <div class="card-body p-4">
-                <h2 class="h6 text-uppercase text-body-secondary mb-3">Import into Employees</h2>
-                <p class="mb-2">
-                    <strong>@import.Added</strong> added · <strong>@import.Updated</strong> updated · <strong>@import.Unchanged</strong> already up to date ·
-                    <strong>@import.Skipped.Count</strong> skipped.
-                    <a asp-controller="Employees" asp-action="Index" class="ms-1">Open Employees</a>
-                </p>
-                @if (import.Notes.Count > 0)
-                {
-                    <div class="alert alert-warning small">
-                        <strong>For HR to look at</strong> (GRSMS does not change these by itself):
-                        <ul class="mb-0">@foreach (var n in import.Notes) { <li>@n</li> }</ul>
-                    </div>
-                }
-                @if (import.Skipped.Count > 0)
-                {
-                    <div class="alert alert-secondary small mb-0">
-                        <strong>Skipped</strong>: fix these (in GRSMS or in the Data Hub) and import again; the others are already done.
-                        <ul class="mb-0">@foreach (var s in import.Skipped) { <li>@s</li> }</ul>
-                    </div>
-                }
-            </div>
-        </div>
-    }
+    <partial name="_EmployeeImportSummary" model="import" />
 }
 
 @if (result is not null)

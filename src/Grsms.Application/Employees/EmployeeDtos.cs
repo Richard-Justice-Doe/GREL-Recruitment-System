@@ -175,9 +175,10 @@ public class UpdateJobForm
 }
 
 /// <summary>The outcome of a CSV import: how many were imported, or what is wrong (by row) when nothing was.</summary>
-public record EmployeeImportResult(int Imported, IReadOnlyList<string> Errors)
+/// <param name="DataHub">2 Dec 2026: set when the file was in the Data Hub's format: added, updated, skipped and notes, as for the Employee API.</param>
+public record EmployeeImportResult(int Imported, IReadOnlyList<string> Errors, EmployeeApiImportResult? DataHub = null)
 {
-    public bool Succeeded => Errors.Count == 0;
+    public bool Succeeded => Errors.Count == 0 && DataHub is null;
 }
 
 // ---------------------------------------------------------------- Grades

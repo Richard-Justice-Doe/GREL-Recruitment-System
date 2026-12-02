@@ -1,5 +1,7 @@
 using System.Globalization;
+using Grsms.Application.Common;
 using Grsms.Domain.Employees;
+using Grsms.Domain.Organization;
 using Grsms.Domain.Recruitment;
 using Grsms.Domain.Settings;
 
@@ -22,7 +24,7 @@ public record ApiEmployee(string StaffNumber, string FullName, string Email, str
         string F(params string[] names) => names.Select(n => r.GetValueOrDefault(n)?.Trim() ?? "").FirstOrDefault(v => v.Length > 0) ?? "";
         var full = F("fullName", "name", "employeeName");
         if (full.Length == 0) full = $"{F("firstName", "givenName")} {F("lastName", "surname", "familyName")}".Trim();
-        return new(F("employeeId", "staffNumber", "staffNo", "employeeNumber", "staffId"), full, F("email", "workEmail", "officialEmail", "hrEmail"),
+        return new(F("employeeId", "staffNumber", "staffNo", "employeeNumber", "staffId"), full, F("email", "workEmail", "officialEmail") /* not hrEmail: it may be HR's address, not the person's */,
             F("departmentName", "department"), F("departmentCode", "departmentId"), F("siteName", "site", "location"), F("siteCode", "siteId"),
             F("jobTitle", "position", "positionTitle", "designation"), F("employmentType", "contractType"), F("employmentStatus", "status"),
             F("dateEmployed", "hireDate", "dateJoined", "startDate"), F("dateExited", "exitDate", "dateLeft", "separationDate"),
@@ -48,7 +50,10 @@ public partial class EmployeeService
     /// <summary>The import button is shown and allowed: the module is on and the person may manage employees.</summary>
     public bool MayImportFromApi => ApiImportIsOn && MayManage;
 
-    private const string ApiNote = "Updated from the Employee API (Data Hub).";
+    private const string ApiSource = "the Employee API (Data Hub)";
+
+    /// <summary>2 Dec 2026: Modules in use → "Employee imports create missing departments".</summary>
+    public bool ImportCreatesDepartments => settingsStore.GetBool(SettingCatalogue.ImportCreatesDepartmentsModule);
 
     private static readonly string[] LeftStatuses =
         ["exited", "exit", "left", "separated", "terminated", "resigned", "retired", "dismissed", "deceased", "inactive", "withdrawn", "former"];
@@ -67,8 +72,16 @@ public partial class EmployeeService
         if (!ApiImportIsOn) return EmployeeApiImportResult.Failed("Importing from the Employee API is switched off (System settings → Modules in use).");
         if (!MayManage) return EmployeeApiImportResult.Failed("You may not register or update employees.");
         if (records.Count > MaxImportRows) return EmployeeApiImportResult.Failed($"Import at most {MaxImportRows} employees at a time.");
+        return await ImportRecordsAsync(records, ApiSource, ct);
+    }
 
-        var deptList = await departments.ListAsync(d => d.IsActive, ct);
+    /// <summary>
+    /// The import itself, shared by the Employee API and a Data Hub file uploaded on Employees → Import (2 Dec 2026: both use the
+    /// Data Hub's columns). <paramref name="source"/> goes into the job history notes, e.g. "the Employee API (Data Hub)".
+    /// </summary>
+    private async Task<EmployeeApiImportResult> ImportRecordsAsync(IReadOnlyList<IReadOnlyDictionary<string, string>> records, string source, CancellationToken ct)
+    {
+        var deptList = (await departments.ListAsync(d => d.IsActive, ct)).ToList();
         var siteList = await sites.ListAsync(s => s.IsActive, ct);
         var defaultSiteName = settingsStore.Get(SettingCatalogue.EmployeeApiDefaultSite)?.Trim() ?? "";
         var defaultSite = defaultSiteName.Length == 0 ? null : FindPlace(siteList, defaultSiteName, defaultSiteName, s => s.Name, s => s.Code);
@@ -94,7 +107,19 @@ public partial class EmployeeService
             var dept = FindPlace(deptList, p.Department, p.DepartmentCode, d => d.Name, d => d.Code);
             var site = FindPlace(siteList, p.Site, p.SiteCode, s => s.Name, s => s.Code);
             if (dept is null && p.Department.Length + p.DepartmentCode.Length > 0)
-                problems.Add($"no active department '{(p.Department.Length > 0 ? p.Department : p.DepartmentCode)}' in GRSMS (add it, or give the GRSMS department that name)");
+            {
+                if (ImportCreatesDepartments)
+                {
+                    var (created, problem) = await CreateDepartmentAsync(p.Department, p.DepartmentCode, deptList, ct);
+                    if (created is not null)
+                    {
+                        dept = created;
+                        notes.Add($"Department '{created.Name}' (code {created.Code}) was created. Set its Head of Department in Administration → Departments.");
+                    }
+                    else problems.Add(problem!);
+                }
+                else problems.Add($"no active department '{(p.Department.Length > 0 ? p.Department : p.DepartmentCode)}' in GRSMS (add it, or give the GRSMS department that name)");
+            }
             if (site is null && p.Site.Length + p.SiteCode.Length > 0)
                 problems.Add($"no active site '{(p.Site.Length > 0 ? p.Site : p.SiteCode)}' in GRSMS (add it, or give the GRSMS site that name)");
             var isCategory = StaffCategories.Contains(p.EmploymentType.Replace(" ", "").Replace("-", "").Replace("_", "").ToLowerInvariant());
@@ -120,12 +145,20 @@ public partial class EmployeeService
                         : "no site (or set a default site on the Employee API page)");
                 }
                 if (p.Position.Length == 0) problems.Add("no jobTitle");
-                if (p.Email.Length == 0) problems.Add("no email (GRSMS needs one for the account)");
-                else if (!seenEmails.Add(p.Email)) problems.Add($"{p.Email} is also the email of someone earlier in the list");
+                // 2 Dec 2026: the employeeId is what matters; not every employee has an email of their own. Without one (or with one
+                // already used by someone else) they are added with a placeholder address that never receives mail.
+                var email = p.Email;
+                string? noEmail = null;
+                if (email.Length == 0) noEmail = "no email in the Data Hub";
+                else if (!System.Net.Mail.MailAddress.TryCreate(email, out _) || email.Length > 256 || PlaceholderEmail.Is(email)) noEmail = $"'{email}' is not a valid email";
+                else if (!seenEmails.Add(email)) noEmail = $"{email} is shared with someone earlier in the list";
+                else if (await accounts.FindByEmailAsync(email, ct) is { } owner && (owner.IsCandidate || await employees.AnyAsync(x => x.UserId == owner.Id, ct)))
+                    noEmail = $"{email} already belongs to {(owner.IsCandidate ? "a candidate" : owner.FullName)} in GRSMS";
+                if (noEmail is not null) email = PlaceholderEmail.For(number);
 
                 var form = new RegisterEmployeeForm
                 {
-                    EmployeeNumber = number, FullName = p.FullName, Email = p.Email, PositionTitle = p.Position, DepartmentId = dept?.Id, SiteId = site?.Id,
+                    EmployeeNumber = number, FullName = p.FullName, Email = email, PositionTitle = p.Position, DepartmentId = dept?.Id, SiteId = site?.Id,
                     EmploymentType = type ?? EmploymentType.Permanent, HireDate = hired,
                     Status = ProbationStatuses.Contains(status) ? EmployeeStatus.OnProbation : EmployeeStatus.Active, ReportsToUserId = managerId
                 };
@@ -133,9 +166,12 @@ public partial class EmployeeService
                 if (problems.Count == 0) problems.AddRange((await ValidateRegistrationAsync(form, ct)).Select(Lower));
                 if (problems.Count > 0) { Skip(string.Join("; ", problems.Distinct())); continue; }
 
-                var result = await RegisterValidAsync(form, ct, "Added from the Employee API (Data Hub).");
+                var result = await RegisterValidAsync(form, ct, $"Added from {source}.");
                 if (!result.Succeeded) { Skip(Lower(string.Join(" ", result.Errors))); continue; }
                 added++;
+                if (noEmail is not null)
+                    notes.Add($"{who} was added without an email ({noEmail}). GRSMS sends them nothing and they cannot sign in until " +
+                              "their own email is entered in User management.");
                 if (managerId is null && p.Manager.Length > 0) managerLater.Add((result.Value, p.Manager));
                 continue;
             }
@@ -171,7 +207,7 @@ public partial class EmployeeService
             if ((open?.EffectiveFrom ?? existing.HireDate) > Today) jobErrors.Add("their current job details start in the future");
             if (jobErrors.Count > 0) { Skip(string.Join("; ", jobErrors.Select(Lower))); continue; }
 
-            var changed = await ApplyJobChangeAsync(existing, open, position, deptId, siteId, existing.GradeId, reportsTo, newType, existing.ContractEndDate, Today, ApiNote, ct);
+            var changed = await ApplyJobChangeAsync(existing, open, position, deptId, siteId, existing.GradeId, reportsTo, newType, existing.ContractEndDate, Today, $"Updated from {source}.", ct);
             if (changed.Succeeded) updated++;
             else Skip(Lower(string.Join(" ", changed.Errors)));
         }
@@ -186,6 +222,57 @@ public partial class EmployeeService
         if (managerLater.Count > 0) await unitOfWork.SaveChangesAsync(ct);
 
         return new(added, updated, unchanged, skipped, notes);
+    }
+
+    /// <summary>
+    /// 2 Dec 2026: a department the Data Hub names but GRSMS does not have (Modules in use → "Employee imports create missing
+    /// departments"). Name = departmentName, code = departmentId (or made from the name), division = the one set on the Employee
+    /// API page. An inactive department with that name or code is not reopened: HR decides that.
+    /// </summary>
+    private async Task<(Department? Created, string? Problem)> CreateDepartmentAsync(string name, string code, List<Department> active, CancellationToken ct)
+    {
+        name = Collapse(name.Length > 0 ? name : code);
+        code = code.Trim().ToUpperInvariant();
+        if (name.Length > 150) return (null, $"department name '{name}' is longer than 150 characters");
+        var all = await departments.ListAsync(ct: ct);
+        bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        if (all.FirstOrDefault(d => Same(d.Name, name) || (code.Length > 0 && Same(d.Code, code))) is { } inactive)
+            return (null, $"department '{inactive.Name}' is inactive in GRSMS (switch it back on in Administration → Departments)");
+
+        var divisionName = settingsStore.Get(SettingCatalogue.EmployeeApiNewDepartmentDivision)?.Trim() ?? "";
+        var division = Match(await divisions.ListAsync(d => d.IsActive, ct), divisionName, d => d.Name, d => d.Code);
+        if (division is null)
+            return (null, $"no department '{name}' in GRSMS, and the division for new departments ('{divisionName}', Employee API page) is not an active division");
+
+        if (code.Length is 0 or > 20)
+        {
+            var made = new string(name.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
+            code = made.Length == 0 ? "DEPT" : made[..Math.Min(made.Length, 16)];
+            var first = code;
+            for (var i = 2; all.Any(d => Same(d.Code, code)); i++) code = $"{first}-{i}";
+        }
+        var department = new Department { Name = name, Code = code, DivisionId = division.Id, IsActive = true, Description = "Created by an employee import from the Data Hub." };
+        departments.Add(department);
+        await unitOfWork.SaveChangesAsync(ct);
+        active.Add(department);
+        return (department, null);
+    }
+
+    /// <summary>
+    /// 2 Dec 2026: Employees → Import with a file in the Data Hub's format (a header row with employeeId, fullName, departmentName…,
+    /// as the Employee API and its "Export to CSV" give). Same rules as the API import; the module switch for the API is not needed.
+    /// </summary>
+    private async Task<EmployeeImportResult> ImportDataHubFileAsync(List<string> header, List<string[]> rows, CancellationToken ct)
+    {
+        var records = rows.Skip(1).Select(r =>
+        {
+            var record = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < header.Count; i++)
+                if (header[i].Length > 0) record.TryAdd(header[i], Cell(r, i));
+            return (IReadOnlyDictionary<string, string>)record;
+        }).ToList();
+        var result = await ImportRecordsAsync(records, "a Data Hub file", ct);
+        return new(result.Added + result.Updated, [], result);
     }
 
     /// <summary>Department or site by name or code (the API's name first, then its id/code).</summary>

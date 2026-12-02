@@ -53,6 +53,12 @@ public class EmailService(IOptions<EmailOptions> options, ILogger<EmailService> 
 
     public Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
     {
+        // 2 Dec 2026: employees imported without an email have a placeholder address that can never receive mail.
+        if (Application.Common.PlaceholderEmail.Is(to))
+        {
+            logger.LogInformation("Email '{Subject}' not sent: the recipient has no email address in GRSMS", subject);
+            return Task.CompletedTask;
+        }
         if (string.IsNullOrWhiteSpace(settings.Get(SettingCatalogue.SmtpHost))) return SendNowAsync(to, subject, htmlBody, ct);
         queue.Enqueue(new OutgoingEmail(to, subject, htmlBody, DateTime.UtcNow));
         logger.LogInformation("Email '{Subject}' to {To} queued for sending ({Waiting} waiting)", subject, Application.Common.LogMask.Email(to), queue.Count);

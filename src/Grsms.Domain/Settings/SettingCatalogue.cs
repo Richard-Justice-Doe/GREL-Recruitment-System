@@ -113,6 +113,7 @@ public static class SettingCatalogue
     public const string AutoAdvanceModule = "Modules:AutoAdvance";
     public const string BackgroundChecksModule = "Modules:BackgroundChecks";
     public const string EmployeeApiImportModule = "Modules:EmployeeApiImport"; // 2 Dec 2026: Employee API → Import into Employees
+    public const string ImportCreatesDepartmentsModule = "Modules:ImportCreatesDepartments"; // 2 Dec 2026: imports add missing departments
 
     // 30 Nov 2026: the Employee API (Administration → Employee API): the endpoint that returns the employee list.
     public const string EmployeeApiGroup = "Employee API";
@@ -121,6 +122,7 @@ public static class SettingCatalogue
     public const string EmployeeApiKey = "EmployeeApi:ApiKey";          // 2 Dec 2026 (secret)
     public const string EmployeeApiKeyHeader = "EmployeeApi:KeyHeader"; // 2 Dec 2026, default "Authorization"
     public const string EmployeeApiDefaultSite = "EmployeeApi:DefaultSite"; // 2 Dec 2026: for people the API sends without a site
+    public const string EmployeeApiNewDepartmentDivision = "EmployeeApi:NewDepartmentDivision"; // 2 Dec 2026: division of departments an import creates
 
     public const string AiService = "AI service";
     public const string AiFeaturesGroup = "AI features";
@@ -235,6 +237,11 @@ public static class SettingCatalogue
             "On = Administration → Employee API shows \"Import into Employees\": people new to GRSMS are added (no email is sent) and the job details of staff already " +
             "in GRSMS are brought up to date (a new job history line). Off = the Employee API page is a preview only. Employees already imported stay.",
             SettingKind.Switch, "false"),
+        new(ImportCreatesDepartmentsModule, ModulesGroup, "Employee imports create missing departments",
+            "On = when the Employee API import or a Data Hub file (Employees → Import) names a department GRSMS does not have, it is created " +
+            "(name = departmentName, code = departmentId) in the division set on the Employee API page; HR then sets its Head of Department. " +
+            "Off = such people are skipped until the department is added by hand. Departments already created stay.",
+            SettingKind.Switch, "false"),
         new(AutoAdvanceModule, ModulesGroup, "Move stages on automatically",
             "On = a stage moves to the next by itself once everything it needs is in: an application is shortlisted when the Head of Department agrees with the recruiter's \"shortlist\"; " +
             "interview scores are validated when every panel member who took part has submitted (and quorum is met); an induction closes when every task is verified and the start date has come. " +
@@ -260,6 +267,9 @@ public static class SettingCatalogue
         new(EmployeeApiDefaultSite, EmployeeApiGroup, "Default site for the import",
             "The GRSMS site (name or code) given to people the API sends without a site when they are imported. HR can change it per person afterwards. Empty = such people are skipped.",
             SettingKind.Text, MaxLength: 150),
+        new(EmployeeApiNewDepartmentDivision, EmployeeApiGroup, "Division for departments the import creates",
+            "The GRSMS division (name or code) a new department is put in when an import creates it (Modules in use → \"Employee imports create missing departments\"). " +
+            "HR can move it afterwards in Administration → Departments.", SettingKind.Text, "Operations", MaxLength: 150),
         new(EmployeeApiTimeoutSeconds, EmployeeApiGroup, "Wait at most (seconds)", "After this the request is abandoned.", SettingKind.Number, "30", Min: 1, Max: 300),
         new(AiEnabled, AiService, "Use AI", "The main switch. Off = no AI anywhere, whatever the feature switches say.", SettingKind.Switch, "false"),
         new(AiProviderKey, AiService, "Provider", "Anthropic (Claude), OpenAI, Azure OpenAI or Google Gemini.", SettingKind.Text, "Anthropic", MaxLength: 30),

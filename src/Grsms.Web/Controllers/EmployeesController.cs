@@ -127,12 +127,15 @@ public class EmployeesController(EmployeeService employees, GradeService grades,
     [RequestFormLimits(MultipartBodyLengthLimit = ImportLimitBytes + 64 * 1024)]
     public async Task<IActionResult> Import(IFormFile? file, CancellationToken ct)
     {
-        if (file is null || file.Length == 0) return View(new EmployeeImportResult(0, ["Choose the CSV file to import."]));
+        if (file is null || file.Length == 0) return View(new EmployeeImportResult(0, ["Choose the Excel or CSV file to import."]));
         if (file.Length > ImportLimitBytes) return View(new EmployeeImportResult(0, ["The file is larger than 2 MB. Import it in parts."]));
-        if (!Path.GetExtension(file.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase))
-            return View(new EmployeeImportResult(0, ["Save the spreadsheet as CSV (comma-separated, UTF-8) and import that file."]));
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (extension is not (".csv" or ".xlsx")) // 2 Dec 2026: .xlsx too
+            return View(new EmployeeImportResult(0, [extension == ".xls"
+                ? "This is the old Excel format (.xls). Open it in Excel and save it as \"Excel Workbook (.xlsx)\" or CSV UTF-8."
+                : "Import an Excel workbook (.xlsx) or a CSV file."]));
         await using var stream = file.OpenReadStream();
-        var result = await employees.ImportAsync(stream, ct);
+        var result = extension == ".xlsx" ? await employees.ImportExcelAsync(stream, ct) : await employees.ImportAsync(stream, ct);
         if (result.Succeeded)
         {
             Success($"{result.Imported} employee{(result.Imported == 1 ? " was" : "s were")} imported.");
